@@ -1,0 +1,29 @@
+{
+  "format": "GraintableSynthPreset",
+  "version": 1,
+  "name": "One-Shot Bell Morph",
+  "category": "Rhythmic / Arp",
+  "author": "Graintable Factory",
+  "parameters": {
+    "fltA_freq": 1600.0,
+    "fltA_mode": 1.0,
+    "fltA_on": 1.0,
+    "fltA_res": 0.449999988079071,
+    "master_spread": 0.400000005960464,
+    "modA_curve": 9.0,
+    "modA_index": 0.5,
+    "modA_on": 1.0,
+    "modA_oneShot": 1.0,
+    "modA_rate": 0.449999988079071,
+    "modA_shift": 0.649999976158142,
+    "modB_curve": 7.0,
+    "modB_filter": 0.600000023841858,
+    "modB_on": 1.0,
+    "modB_oneShot": 1.0,
+    "modB_rate": 0.400000005960464,
+    "oscA_index": 0.0,
+    "oscA_motion": 0.5,
+    "oscA_on": 1.0,
+    "oscA_table": 4.0
+  }
+}

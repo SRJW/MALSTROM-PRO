@@ -1,0 +1,29 @@
+{
+  "format": "GraintableSynthPreset",
+  "version": 1,
+  "name": "Glass Harpsichord",
+  "category": "Keys",
+  "author": "Graintable Factory",
+  "parameters": {
+    "fltB_freq": 900.0,
+    "fltB_kbd": 1.0,
+    "fltB_mode": 3.0,
+    "fltB_on": 1.0,
+    "fltB_res": 0.519999980926514,
+    "master_spread": 0.680000007152557,
+    "oscA_attack": 0.001000000047497,
+    "oscA_decay": 0.649999976158142,
+    "oscA_index": 70.0,
+    "oscA_motion": 0.449999988079071,
+    "oscA_on": 1.0,
+    "oscA_release": 0.400000005960464,
+    "oscA_shift": 0.400000005960464,
+    "oscA_sustain": 0.119999997317791,
+    "oscA_table": 12.0,
+    "oscB_decay": 0.449999988079071,
+    "oscB_on": 1.0,
+    "oscB_sustain": 0.079999998211861,
+    "oscB_table": 5.0,
+    "oscB_vol": 0.5
+  }
+}

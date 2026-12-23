@@ -1,0 +1,31 @@
+# Build artifacts
+Builds/
+Dist/
+build/
+cmake-build-*/
+_deps/
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dylib
+*.dll
+*.exe
+*.vst3
+*.component
+*.app
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.user
+*.sln
+*.vcxproj*
+*.xcodeproj/
+
+# Test outputs
+Tests/output/*.wav
+*.wav

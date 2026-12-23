@@ -1,0 +1,234 @@
+#pragma once
+
+#include "DSP/GraintableEngine/GraintableLibrary.h"
+#include "DSP/Modulators/Modulator.h"
+#include "PluginProcessor/GraintableSynthProcessor.h"
+#include "UI/MalstromLookAndFeel.h"
+
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include <array>
+#include <memory>
+#include <vector>
+
+namespace graintable::ui
+{
+
+class LabeledKnob final : public juce::Component
+{
+public:
+    LabeledKnob(juce::AudioProcessorValueTreeState& apvts,
+                const char* paramId,
+                const juce::String& labelText,
+                const juce::String& tooltipText,
+                bool bipolar = false);
+
+    void resized() override;
+    [[nodiscard]] juce::Slider& getSlider() noexcept { return slider_; }
+
+private:
+    juce::Slider slider_;
+    juce::Label label_;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment_;
+};
+
+class LabeledVerticalSlider final : public juce::Component
+{
+public:
+    LabeledVerticalSlider(juce::AudioProcessorValueTreeState& apvts,
+                          const char* paramId,
+                          const juce::String& shortLabel,
+                          const juce::String& tooltipText);
+
+    void resized() override;
+
+private:
+    juce::Slider slider_;
+    juce::Label label_;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment_;
+};
+
+class GraintableDisplay final : public juce::Component,
+                                public juce::SettableTooltipClient,
+                                private juce::AudioProcessorValueTreeState::Listener
+{
+public:
+    GraintableDisplay(juce::AudioProcessorValueTreeState& apvts,
+                      const dsp::GraintableLibrary& library,
+                      const char* tableParamId,
+                      const char* indexParamId);
+    ~GraintableDisplay() override;
+
+    void setLiveGrainPosition(float pos) noexcept;
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void mouseUp(const juce::MouseEvent& e) override;
+
+private:
+    void parameterChanged(const juce::String& parameterID, float newValue) override;
+    void stepTable(int delta);
+    void showCategoryMenu();
+
+    juce::AudioProcessorValueTreeState& apvts_;
+    const dsp::GraintableLibrary& library_;
+    juce::String tableParamId_;
+    juce::String indexParamId_;
+
+    juce::TextButton prevBtn_ { "<" };
+    juce::TextButton nextBtn_ { ">" };
+    float liveGrainPos_ = -1.0f;
+};
+
+class ModCurveDisplay final : public juce::Component,
+                              public juce::SettableTooltipClient,
+                              private juce::AudioProcessorValueTreeState::Listener
+{
+public:
+    ModCurveDisplay(juce::AudioProcessorValueTreeState& apvts,
+                    const char* curveParamId);
+    ~ModCurveDisplay() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void mouseUp(const juce::MouseEvent& e) override;
+
+private:
+    void parameterChanged(const juce::String& parameterID, float newValue) override;
+    void stepCurve(int delta);
+    void showCurveMenu();
+
+    juce::AudioProcessorValueTreeState& apvts_;
+    juce::String curveParamId_;
+    juce::TextButton prevBtn_ { "<" };
+    juce::TextButton nextBtn_ { ">" };
+};
+
+class ModeSelectorLEDGroup final : public juce::Component,
+                                  public juce::SettableTooltipClient,
+                                  private juce::AudioProcessorValueTreeState::Listener
+{
+public:
+    ModeSelectorLEDGroup(juce::AudioProcessorValueTreeState& apvts,
+                         const char* paramId,
+                         const juce::StringArray& modeNames,
+                         const juce::String& tooltipText);
+    ~ModeSelectorLEDGroup() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void mouseUp(const juce::MouseEvent& e) override;
+
+private:
+    void parameterChanged(const juce::String& parameterID, float newValue) override;
+    void setModeIndex(int idx);
+    int getModeIndex() const;
+
+    juce::AudioProcessorValueTreeState& apvts_;
+    juce::String paramId_;
+    juce::StringArray modeNames_;
+    juce::TextButton cycleBtn_ { "MODE" };
+    std::vector<juce::Rectangle<int>> itemRects_;
+};
+
+class ThreeWayABSwitch final : public juce::Component,
+                               public juce::SettableTooltipClient,
+                               private juce::AudioProcessorValueTreeState::Listener
+{
+public:
+    ThreeWayABSwitch(juce::AudioProcessorValueTreeState& apvts,
+                     const char* paramId,
+                     const juce::String& tooltipText);
+    ~ThreeWayABSwitch() override;
+
+    void paint(juce::Graphics& g) override;
+    void mouseUp(const juce::MouseEvent& e) override;
+
+private:
+    void parameterChanged(const juce::String& parameterID, float newValue) override;
+    int getSelection() const;
+    void setSelection(int idx);
+
+    juce::AudioProcessorValueTreeState& apvts_;
+    juce::String paramId_;
+};
+
+class PitchModWheelControl final : public juce::Component,
+                                   public juce::SettableTooltipClient
+{
+public:
+    PitchModWheelControl(bool isPitchBend, std::function<void(float)> onChange);
+
+    void setExternalValue(float value) noexcept;
+    void paint(juce::Graphics& g) override;
+    void mouseDown(const juce::MouseEvent& e) override;
+    void mouseDrag(const juce::MouseEvent& e) override;
+    void mouseUp(const juce::MouseEvent& e) override;
+
+private:
+    void updateFromY(float y);
+
+    bool isPitchBend_;
+    std::function<void(float)> onChange_;
+    float value_ = 0.0f; // -1..+1 for PitchBend, 0..1 for ModWheel
+    bool isDragging_ = false;
+};
+
+class RoutingDiagramPanel final : public juce::Component,
+                                  private juce::AudioProcessorValueTreeState::Listener
+{
+public:
+    explicit RoutingDiagramPanel(juce::AudioProcessorValueTreeState& apvts);
+    ~RoutingDiagramPanel() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+
+private:
+    void parameterChanged(const juce::String& parameterID, float newValue) override;
+    bool getParamBool(const char* id) const;
+
+    juce::AudioProcessorValueTreeState& apvts_;
+    juce::ToggleButton btnOscAToA_ { "A>A" };
+    juce::ToggleButton btnOscAToB_ { "A>B" };
+    juce::ToggleButton btnOscBToA_ { "B>A" };
+    juce::ToggleButton btnOscBToB_ { "B>B" };
+    juce::ToggleButton btnFltBToA_ { "FB>A" };
+
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attAToA_;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attAToB_;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attBToA_;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attBToB_;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attFBToA_;
+};
+
+class PresetBar final : public juce::Component
+{
+public:
+    explicit PresetBar(GraintableSynthProcessor& processor);
+
+    void updateTelemetry(const TelemetrySnapshot& snap);
+    void refreshDisplay();
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+
+private:
+    void showPresetMenu();
+    void savePresetDialog();
+    void loadPresetDialog();
+
+    GraintableSynthProcessor& processor_;
+    juce::TextButton prevBtn_ { "<" };
+    juce::TextButton nextBtn_ { ">" };
+    juce::TextButton presetMenuBtn_ { "Init Graintable" };
+    juce::TextButton initBtn_ { "INIT" };
+    juce::TextButton saveBtn_ { "SAVE" };
+    juce::TextButton loadBtn_ { "LOAD" };
+
+    TelemetrySnapshot lastTelemetry_ {};
+    std::uint64_t lastMidiSeen_ = 0;
+    float midiLedGlow_ = 0.0f;
+    std::unique_ptr<juce::FileChooser> fileChooser_;
+};
+
+} // namespace graintable::ui

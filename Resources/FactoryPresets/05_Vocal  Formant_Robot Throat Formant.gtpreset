@@ -1,0 +1,31 @@
+{
+  "format": "GraintableSynthPreset",
+  "version": 1,
+  "name": "Robot Throat Formant",
+  "category": "Vocal / Formant",
+  "author": "Graintable Factory",
+  "parameters": {
+    "fltA_freq": 260.0,
+    "fltA_kbd": 1.0,
+    "fltA_mode": 2.0,
+    "fltA_on": 1.0,
+    "fltA_res": 0.720000028610229,
+    "modA_curve": 5.0,
+    "modA_index": 0.75,
+    "modA_on": 1.0,
+    "modA_rate": 0.649999976158142,
+    "modA_shift": 0.349999994039536,
+    "modA_sync": 1.0,
+    "mw_shift": 0.649999976158142,
+    "oscA_index": 30.0,
+    "oscA_motion": 0.0,
+    "oscA_oct": -1.0,
+    "oscA_on": 1.0,
+    "oscA_shift": -0.449999988079071,
+    "oscA_table": 8.0,
+    "route_oscAToA": 1.0,
+    "shaper_amt": 0.349999994039536,
+    "shaper_mode": 3.0,
+    "shaper_on": 1.0
+  }
+}

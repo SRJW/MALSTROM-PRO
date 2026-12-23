@@ -1,0 +1,32 @@
+{
+  "format": "GraintableSynthPreset",
+  "version": 1,
+  "name": "RingMod Synth Brass",
+  "category": "Lead",
+  "author": "Graintable Factory",
+  "parameters": {
+    "fenv_amt": 0.550000011920929,
+    "fenv_attack": 0.03999999910593,
+    "fenv_decay": 0.349999994039536,
+    "fltA_freq": 1200.0,
+    "fltA_mode": 0.0,
+    "fltA_on": 1.0,
+    "fltA_res": 0.300000011920929,
+    "fltB_freq": 330.0,
+    "fltB_kbd": 1.0,
+    "fltB_mode": 4.0,
+    "fltB_on": 1.0,
+    "fltB_res": 0.349999994039536,
+    "master_spread": 0.620000004768372,
+    "oscA_index": 80.0,
+    "oscA_motion": 0.449999988079071,
+    "oscA_on": 1.0,
+    "oscA_table": 0.0,
+    "oscB_motion": 0.400000005960464,
+    "oscB_on": 1.0,
+    "oscB_table": 4.0,
+    "oscB_vol": 0.5,
+    "route_oscAToA": 1.0,
+    "route_oscBToB": 1.0
+  }
+}

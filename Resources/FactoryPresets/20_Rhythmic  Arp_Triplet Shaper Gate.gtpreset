@@ -1,0 +1,33 @@
+{
+  "format": "GraintableSynthPreset",
+  "version": 1,
+  "name": "Triplet Shaper Gate",
+  "category": "Rhythmic / Arp",
+  "author": "Graintable Factory",
+  "parameters": {
+    "fltA_freq": 1400.0,
+    "fltA_mode": 0.0,
+    "fltA_on": 1.0,
+    "fltA_res": 0.550000011920929,
+    "modB_curve": 3.0,
+    "modB_filter": 0.550000011920929,
+    "modB_on": 1.0,
+    "modB_rate": 0.800000011920929,
+    "modB_sync": 1.0,
+    "modB_vol": 0.850000023841858,
+    "oscA_index": 64.0,
+    "oscA_motion": 0.550000011920929,
+    "oscA_on": 1.0,
+    "oscA_table": 0.0,
+    "oscB_motion": 0.600000023841858,
+    "oscB_on": 1.0,
+    "oscB_table": 14.0,
+    "oscB_vol": 0.699999988079071,
+    "route_fltBToA": 1.0,
+    "route_oscAToA": 1.0,
+    "route_oscBToB": 1.0,
+    "shaper_amt": 0.449999988079071,
+    "shaper_mode": 2.0,
+    "shaper_on": 1.0
+  }
+}

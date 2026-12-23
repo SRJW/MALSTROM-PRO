@@ -1,0 +1,21 @@
+{
+  "format": "GraintableSynthPreset",
+  "version": 1,
+  "name": "Init Graintable",
+  "category": "Init",
+  "author": "Graintable Factory",
+  "parameters": {
+    "fltA_on": 0.0,
+    "fltB_on": 0.0,
+    "master_spread": 0.25,
+    "modA_on": 0.0,
+    "modB_on": 0.0,
+    "oscA_index": 0.0,
+    "oscA_motion": 0.5,
+    "oscA_on": 1.0,
+    "oscA_shift": 0.0,
+    "oscA_table": 8.0,
+    "oscB_on": 0.0,
+    "shaper_on": 0.0
+  }
+}

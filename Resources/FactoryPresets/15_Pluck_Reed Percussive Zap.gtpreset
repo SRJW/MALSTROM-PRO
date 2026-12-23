@@ -1,0 +1,32 @@
+{
+  "format": "GraintableSynthPreset",
+  "version": 1,
+  "name": "Reed Percussive Zap",
+  "category": "Pluck",
+  "author": "Graintable Factory",
+  "parameters": {
+    "fenv_amt": 0.699999988079071,
+    "fenv_decay": 0.159999996423721,
+    "fltA_freq": 900.0,
+    "fltA_mode": 0.0,
+    "fltA_on": 1.0,
+    "fltA_res": 0.550000011920929,
+    "modA_curve": 7.0,
+    "modA_on": 1.0,
+    "modA_oneShot": 1.0,
+    "modA_pitch": 0.349999994039536,
+    "modA_rate": 0.720000028610229,
+    "modA_shift": 0.5,
+    "oscA_attack": 0.001000000047497,
+    "oscA_decay": 0.280000001192093,
+    "oscA_index": 5.0,
+    "oscA_motion": 0.800000011920929,
+    "oscA_on": 1.0,
+    "oscA_release": 0.200000002980232,
+    "oscA_sustain": 0.0,
+    "oscA_table": 7.0,
+    "shaper_amt": 0.319999992847443,
+    "shaper_mode": 1.0,
+    "shaper_on": 1.0
+  }
+}

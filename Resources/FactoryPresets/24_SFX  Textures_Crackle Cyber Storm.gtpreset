@@ -1,0 +1,29 @@
+{
+  "format": "GraintableSynthPreset",
+  "version": 1,
+  "name": "Crackle Cyber Storm",
+  "category": "SFX / Textures",
+  "author": "Graintable Factory",
+  "parameters": {
+    "fenv_amt": 0.75,
+    "fenv_decay": 0.850000023841858,
+    "fenv_inv": 1.0,
+    "fltA_freq": 1900.0,
+    "fltA_mode": 0.0,
+    "fltA_on": 1.0,
+    "fltA_res": 0.680000007152557,
+    "master_spread": 0.850000023841858,
+    "oscA_motion": 0.899999976158142,
+    "oscA_oct": -1.0,
+    "oscA_on": 1.0,
+    "oscA_shift": -0.550000011920929,
+    "oscA_table": 11.0,
+    "oscB_motion": 0.75,
+    "oscB_on": 1.0,
+    "oscB_shift": 0.449999988079071,
+    "oscB_table": 10.0,
+    "shaper_amt": 0.379999995231628,
+    "shaper_mode": 4.0,
+    "shaper_on": 1.0
+  }
+}
