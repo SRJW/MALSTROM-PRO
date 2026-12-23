@@ -306,14 +306,15 @@ void testEditorInstantiationScalingAndPainting()
                         graintable::GraintableSynthEditor::kBaseHeight);
         editor->resized();
 
-        juce::Image img(juce::Image::RGB, editor->getWidth(), editor->getHeight(), true);
+        juce::Image img(juce::Image::ARGB, editor->getWidth(), editor->getHeight(), true, juce::SoftwareImageType());
         juce::Graphics g(img);
         editor->paintEntireComponent(g, false);
 
         // Verify non-blank UI rendered (sample pixels across faceplate)
         const auto c1 = img.getPixelAt(100, 100);
         const auto c2 = img.getPixelAt(400, 80);
-        const bool painted = (c1 != juce::Colours::black || c2 != juce::Colours::black);
+        const bool painted = (c1.getAlpha() > 0 && (c1.getRed() > 0 || c1.getGreen() > 0 || c1.getBlue() > 0))
+                          || (c2.getAlpha() > 0 && (c2.getRed() > 0 || c2.getGreen() > 0 || c2.getBlue() > 0));
         check(painted, "Editor paints non-blank custom Malstrom-inspired interface");
 
         // Test DPI/resolution resizing
@@ -328,12 +329,20 @@ void testEditorInstantiationScalingAndPainting()
 
 void testCompiledVST3PluginLoad()
 {
-    // Locate compiled VST3 bundle relative to test executable directory
+    // Locate compiled VST3 bundle relative to test executable directory (single-config or multi-config)
     const auto exeDir = juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
-    const auto vst3File = exeDir.getChildFile("GraintableSynth_artefacts")
-                                .getChildFile("Release")
-                                .getChildFile("VST3")
-                                .getChildFile("Graintable Synthesizer.vst3");
+    auto vst3File = exeDir.getChildFile("GraintableSynth_artefacts")
+                          .getChildFile("Release")
+                          .getChildFile("VST3")
+                          .getChildFile("Graintable Synthesizer.vst3");
+    if (!vst3File.exists())
+    {
+        vst3File = exeDir.getParentDirectory()
+                         .getChildFile("GraintableSynth_artefacts")
+                         .getChildFile("Release")
+                         .getChildFile("VST3")
+                         .getChildFile("Graintable Synthesizer.vst3");
+    }
 
     if (!vst3File.exists())
     {
