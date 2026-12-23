@@ -318,11 +318,11 @@ void testEditorInstantiationScalingAndPainting()
         check(painted, "Editor paints non-blank custom Malstrom-inspired interface");
 
         // Test DPI/resolution resizing
-        editor->setSize(885, 534);
+        editor->setSize(900, 555);
         editor->resized();
-        editor->setSize(1534, 926);
+        editor->setSize(1560, 962);
         editor->resized();
-        check(editor->getWidth() == 1534 && editor->getHeight() == 926,
+        check(editor->getWidth() == 1560 && editor->getHeight() == 962,
               "Editor scales cleanly across target resolutions");
     }
 
@@ -417,6 +417,30 @@ int main(int argc, char* argv[])
         const bool ok = proc.getPresetManager().exportFactoryPresetsToDirectory(juce::File(argv[2]));
         std::cout << (ok ? "Exported factory presets to " : "Failed exporting presets to ") << argv[2] << "\n";
         return ok ? 0 : 1;
+    }
+
+    if (argc == 3 && std::string(argv[1]) == "--render-ui")
+    {
+        graintable::GraintableSynthProcessor proc;
+        proc.prepareToPlay(48000.0, 256);
+        std::unique_ptr<juce::AudioProcessorEditor> editor(proc.createEditor());
+        editor->setSize(graintable::GraintableSynthEditor::kBaseWidth,
+                        graintable::GraintableSynthEditor::kBaseHeight);
+        editor->resized();
+        juce::Image img(juce::Image::ARGB, editor->getWidth(), editor->getHeight(), true, juce::SoftwareImageType());
+        juce::Graphics g(img);
+        editor->paintEntireComponent(g, false);
+        juce::File out(argv[2]);
+        out.getParentDirectory().createDirectory();
+        juce::FileOutputStream stream(out);
+        if (stream.openedOk())
+        {
+            juce::PNGImageFormat png;
+            png.writeImageToStream(img, stream);
+            std::cout << "Rendered UI to " << argv[2] << "\n";
+            return 0;
+        }
+        return 1;
     }
 
     testSampleRatesAndBuffers();

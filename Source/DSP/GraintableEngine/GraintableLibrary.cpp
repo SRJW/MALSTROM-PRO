@@ -97,7 +97,7 @@ std::vector<std::string> GraintableLibrary::getDisplayNames() const
 void GraintableLibrary::buildFactoryLibrary()
 {
     tables_.clear();
-    tables_.reserve(16);
+    tables_.reserve(30);
 
     // 1. Analog: Warm Saw Sweep (48 grains, ForwardBackward)
     tables_.push_back(makeTable(
@@ -383,6 +383,244 @@ void GraintableLibrary::buildFactoryLibrary()
                 sum += (comb * sweep + 0.1 / hf) * std::sin(kTwoPi * hf * p + std::sin(kTwoPi * u * 3.0) * hf * 0.2);
             }
             return sum;
+        }));
+
+    // 17. Analog: Square*4 (48 grains, ForwardBackward) - 4x unison phase-drifting square ensemble
+    tables_.push_back(makeTable(
+        "analog_square_x4", "Square*4",
+        GraintableCategory::Analog, MotionPattern::ForwardBackward, 11.0f, 48,
+        [](double u, double p, std::size_t, std::size_t)
+        {
+            static constexpr std::array<double, 4> kPhaseSpread = { -0.37, -0.11, 0.13, 0.41 };
+            double sum = 0.0;
+            for (int v = 0; v < 4; ++v)
+            {
+                const double vp = p + kPhaseSpread[static_cast<std::size_t>(v)] * (0.25 + 1.35 * u);
+                const double bright = 0.65 + 0.35 * std::sin(kPi * u);
+                for (int h = 1; h <= 35; h += 2)
+                {
+                    const double roll = std::pow(1.0 / static_cast<double>(h), 1.0 - 0.18 * bright);
+                    sum += roll * std::sin(kTwoPi * static_cast<double>(h) * vp);
+                }
+            }
+            return std::tanh(sum * 0.38);
+        }));
+
+    // 18. Analog: Sawtooth*4 (48 grains, ForwardBackward) - 4x unison saw ensemble
+    tables_.push_back(makeTable(
+        "analog_sawtooth_x4", "Sawtooth*4",
+        GraintableCategory::Analog, MotionPattern::ForwardBackward, 10.5f, 48,
+        [](double u, double p, std::size_t, std::size_t)
+        {
+            static constexpr std::array<double, 4> kDrift = { -0.45, -0.15, 0.18, 0.48 };
+            double sum = 0.0;
+            for (int v = 0; v < 4; ++v)
+            {
+                const double vp = p + kDrift[static_cast<std::size_t>(v)] * (0.2 + 1.4 * u);
+                for (int h = 1; h <= 36; ++h)
+                {
+                    const double roll = std::cos(0.5 * kPi * static_cast<double>(h) / 38.0);
+                    sum += (roll / static_cast<double>(h)) * std::sin(kTwoPi * static_cast<double>(h) * vp);
+                }
+            }
+            return std::tanh(sum * 0.35);
+        }));
+
+    // 19. Analog: Sine (32 grains, ForwardBackward) - Pure sine to warm tube harmonics
+    tables_.push_back(makeTable(
+        "analog_sine", "Sine",
+        GraintableCategory::Analog, MotionPattern::ForwardBackward, 8.0f, 32,
+        [](double u, double p, std::size_t, std::size_t)
+        {
+            const double fund = std::sin(kTwoPi * p);
+            const double warm = 0.22 * u * std::sin(kTwoPi * 2.0 * p)
+                              + 0.14 * u * u * std::sin(kTwoPi * 3.0 * p);
+            return fund + warm;
+        }));
+
+    // 20. Analog: Triangle (48 grains, ForwardBackward) - Pure triangle to wavefolded shimmer
+    tables_.push_back(makeTable(
+        "analog_triangle", "Triangle",
+        GraintableCategory::Analog, MotionPattern::ForwardBackward, 9.5f, 48,
+        [](double u, double p, std::size_t, std::size_t)
+        {
+            double tri = 0.0;
+            for (int k = 0; k < 15; ++k)
+            {
+                const int h = 2 * k + 1;
+                const double sign = (k % 2 == 0) ? 1.0 : -1.0;
+                tri += (sign / static_cast<double>(h * h)) * std::sin(kTwoPi * static_cast<double>(h) * p);
+            }
+            const double fold = std::sin((1.0 + 3.2 * u) * tri);
+            return (1.0 - 0.55 * u) * tri + 0.55 * u * fold;
+        }));
+
+    // 21. Analog: Pulse*4 (48 grains, ForwardBackward) - 4x unison PWM pulse cluster
+    tables_.push_back(makeTable(
+        "analog_pulse_x4", "Pulse*4",
+        GraintableCategory::Analog, MotionPattern::ForwardBackward, 11.5f, 48,
+        [](double u, double p, std::size_t, std::size_t)
+        {
+            static constexpr std::array<double, 4> kPhase = { 0.0, 0.23, 0.51, 0.77 };
+            const double duty = 0.44 - 0.36 * u;
+            double sum = 0.0;
+            for (int v = 0; v < 4; ++v)
+            {
+                const double vp = p + kPhase[static_cast<std::size_t>(v)] * (0.3 + 0.9 * u);
+                for (int h = 1; h <= 36; ++h)
+                {
+                    const double coeff = std::sin(kPi * static_cast<double>(h) * duty)
+                                       / (kPi * static_cast<double>(h));
+                    sum += coeff * std::cos(kTwoPi * static_cast<double>(h) * (vp - 0.5 * duty));
+                }
+            }
+            return std::tanh(sum * 0.72);
+        }));
+
+    // 22. Analog: Sub Bass (32 grains, ForwardBackward) - Deep fundamental + sub-punch harmonics
+    tables_.push_back(makeTable(
+        "analog_sub_bass", "Sub Bass",
+        GraintableCategory::Analog, MotionPattern::ForwardBackward, 7.0f, 32,
+        [](double u, double p, std::size_t, std::size_t)
+        {
+            const double sub = std::sin(kTwoPi * p);
+            const double h2  = (0.18 + 0.35 * u) * std::sin(kTwoPi * 2.0 * p);
+            const double h3  = (0.08 + 0.28 * u) * std::sin(kTwoPi * 3.0 * p);
+            const double h5  = 0.12 * u * u * std::sin(kTwoPi * 5.0 * p);
+            return std::tanh((sub + h2 + h3 + h5) * (1.0 + 0.6 * u));
+        }));
+
+    // 23. Digital: Hard Sync (48 grains, ForwardBackward) - Classic synced slave ratio sweep
+    tables_.push_back(makeTable(
+        "digital_hard_sync", "Hard Sync",
+        GraintableCategory::Digital, MotionPattern::ForwardBackward, 13.0f, 48,
+        [](double u, double p, std::size_t, std::size_t)
+        {
+            const double ratio = 1.0 + u * 5.5;
+            const double slavePhase = p * ratio;
+            const double slaveSig = 0.75 * std::sin(kTwoPi * slavePhase)
+                                  + 0.25 * std::sin(kTwoPi * 2.0 * slavePhase);
+            // Raised-cosine window at master wrap boundary to guarantee discontinuity-free periodic grains
+            const double edgeDist = std::min(p, 1.0 - p);
+            const double window = (edgeDist < 0.04) ? 0.5 * (1.0 - std::cos(kPi * edgeDist / 0.04)) : 1.0;
+            return slaveSig * window + 0.22 * std::sin(kTwoPi * p);
+        }));
+
+    // 24. Digital: Supersaw Sweep (48 grains, ForwardBackward) - 7-voice detuned saw cluster
+    tables_.push_back(makeTable(
+        "digital_supersaw_sweep", "Supersaw Sweep",
+        GraintableCategory::Digital, MotionPattern::ForwardBackward, 12.0f, 48,
+        [](double u, double p, std::size_t, std::size_t)
+        {
+            static constexpr std::array<double, 7> kDetune = { -0.51, -0.34, -0.17, 0.0, 0.19, 0.36, 0.53 };
+            double sum = 0.0;
+            for (int v = 0; v < 7; ++v)
+            {
+                const double weight = (v == 3) ? 1.2 : 0.78;
+                const double vp = p + kDetune[static_cast<std::size_t>(v)] * (0.25 + 1.6 * u);
+                for (int h = 1; h <= 28; ++h)
+                    sum += (weight / static_cast<double>(h)) * std::sin(kTwoPi * static_cast<double>(h) * vp);
+            }
+            return std::tanh(sum * 0.22);
+        }));
+
+    // 25. Digital: Organ*4 (48 grains, ForwardBackward) - Drawbar additive organ ensemble
+    tables_.push_back(makeTable(
+        "digital_organ_x4", "Organ*4",
+        GraintableCategory::Digital, MotionPattern::ForwardBackward, 9.0f, 48,
+        [](double u, double p, std::size_t, std::size_t)
+        {
+            static constexpr std::array<int, 9> kBars = { 1, 2, 3, 4, 6, 8, 10, 12, 16 };
+            double sum = 0.0;
+            for (std::size_t b = 0; b < kBars.size(); ++b)
+            {
+                const double pos = static_cast<double>(b) / static_cast<double>(kBars.size() - 1);
+                const double amp = 0.25 + 0.75 * std::exp(-std::pow((pos - u) / 0.32, 2.0));
+                const double chorus = 0.35 * std::sin(kTwoPi * (u * 2.0 + pos));
+                sum += amp * std::sin(kTwoPi * static_cast<double>(kBars[b]) * p + chorus);
+            }
+            return sum * 0.24;
+        }));
+
+    // 26. Digital: FM Lead (48 grains, ForwardBackward) - Expressive FM synth lead sweep
+    tables_.push_back(makeTable(
+        "digital_fm_lead", "FM Lead",
+        GraintableCategory::Digital, MotionPattern::ForwardBackward, 12.5f, 48,
+        [](double u, double p, std::size_t, std::size_t)
+        {
+            const double idx = 0.25 + 3.4 * u;
+            const double mod = std::sin(kTwoPi * 2.0 * p) + 0.35 * std::sin(kTwoPi * 3.0 * p + u * kPi);
+            return std::sin(kTwoPi * p + idx * mod) + 0.2 * std::sin(kTwoPi * 2.0 * p);
+        }));
+
+    // 27. Metallic: Synth Brass (48 grains, ForwardBackward) - Punchy FM brass harmonic swell
+    tables_.push_back(makeTable(
+        "metallic_synth_brass", "Synth Brass",
+        GraintableCategory::Metallic, MotionPattern::ForwardBackward, 10.0f, 48,
+        [](double u, double p, std::size_t, std::size_t)
+        {
+            const double cutoffH = 4.0 + 24.0 * u;
+            double sum = 0.0;
+            for (int h = 1; h <= 30; ++h)
+            {
+                const double hf = static_cast<double>(h);
+                const double lp = 1.0 / (1.0 + std::pow(hf / cutoffH, 3.0));
+                const double bite = 1.0 + 0.8 * std::exp(-std::pow((hf - cutoffH * 0.75) / 2.5, 2.0));
+                sum += (lp * bite / std::pow(hf, 0.85)) * std::sin(kTwoPi * hf * p);
+            }
+            return std::tanh(sum * 0.7);
+        }));
+
+    // 28. Metallic: Crystal Chime (48 grains, Forward) - Shimmering high-partial chimes
+    tables_.push_back(makeTable(
+        "metallic_crystal_chime", "Crystal Chime",
+        GraintableCategory::Metallic, MotionPattern::Forward, 14.0f, 48,
+        [](double u, double p, std::size_t, std::size_t)
+        {
+            static constexpr std::array<int, 7> kPartials = { 1, 2, 4, 7, 11, 14, 19 };
+            double sum = 0.45 * std::sin(kTwoPi * p);
+            for (std::size_t k = 1; k < kPartials.size(); ++k)
+            {
+                const double pos = static_cast<double>(k) / static_cast<double>(kPartials.size() - 1);
+                const double env = std::exp(-std::pow((pos - u) / 0.35, 2.0));
+                sum += (0.42 * env + 0.06) * std::sin(kTwoPi * static_cast<double>(kPartials[k]) * p + u * k * 1.1);
+            }
+            return sum;
+        }));
+
+    // 29. Organic: Pluck Harp (48 grains, Forward) - Bright plucked string decay grain sweep
+    tables_.push_back(makeTable(
+        "organic_pluck_harp", "Pluck Harp",
+        GraintableCategory::Organic, MotionPattern::Forward, 16.0f, 48,
+        [](double u, double p, std::size_t, std::size_t)
+        {
+            const double damping = 0.85 + 2.2 * u;
+            double sum = 0.0;
+            for (int h = 1; h <= 28; ++h)
+            {
+                const double hf = static_cast<double>(h);
+                const double amp = std::pow(1.0 / hf, damping) * (1.0 - 0.12 * std::sin(kPi * hf * 0.17));
+                sum += amp * std::sin(kTwoPi * hf * p);
+            }
+            return sum * 0.85;
+        }));
+
+    // 30. Organic: Warm Strings (48 grains, ForwardBackward) - Ensemble string choir shimmer
+    tables_.push_back(makeTable(
+        "organic_warm_strings", "Warm Strings",
+        GraintableCategory::Organic, MotionPattern::ForwardBackward, 7.5f, 48,
+        [](double u, double p, std::size_t, std::size_t)
+        {
+            double sum = 0.0;
+            for (int h = 1; h <= 26; ++h)
+            {
+                const double hf = static_cast<double>(h);
+                const double f1 = 1.0 + 0.8 * std::exp(-std::pow((hf - 3.0) / 1.5, 2.0));
+                const double f2 = 0.65 * std::exp(-std::pow((hf - (8.0 + 6.0 * u)) / 2.8, 2.0));
+                const double phase = 0.5 * std::sin(kTwoPi * (u + hf * 0.13));
+                sum += ((f1 + f2) / std::pow(hf, 1.15)) * std::sin(kTwoPi * hf * p + phase);
+            }
+            return std::tanh(sum * 0.65);
         }));
 }
 

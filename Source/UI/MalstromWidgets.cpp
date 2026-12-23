@@ -76,6 +76,96 @@ void LabeledVerticalSlider::resized()
 }
 
 // ==============================================================================
+// NumericSpinnerDisplay
+// ==============================================================================
+NumericSpinnerDisplay::NumericSpinnerDisplay(juce::AudioProcessorValueTreeState& apvts,
+                                             const char* paramId,
+                                             const juce::String& labelText,
+                                             int minVal,
+                                             int maxVal,
+                                             const juce::String& tooltipText)
+    : apvts_(apvts),
+      paramId_(paramId),
+      labelText_(labelText),
+      minVal_(minVal),
+      maxVal_(maxVal)
+{
+    apvts_.addParameterListener(paramId_, this);
+    setTooltip(tooltipText);
+
+    for (auto* btn : { &upBtn_, &downBtn_ })
+    {
+        btn->setColour(juce::TextButton::buttonColourId, Palette::panelDark);
+        btn->setColour(juce::TextButton::textColourOffId, Palette::amberBright);
+        btn->setWantsKeyboardFocus(false);
+        addAndMakeVisible(btn);
+    }
+
+    upBtn_.setTooltip(tooltipText + " (+1)");
+    downBtn_.setTooltip(tooltipText + " (-1)");
+    upBtn_.onClick = [this]() { stepValue(+1); };
+    downBtn_.onClick = [this]() { stepValue(-1); };
+}
+
+NumericSpinnerDisplay::~NumericSpinnerDisplay()
+{
+    apvts_.removeParameterListener(paramId_, this);
+}
+
+void NumericSpinnerDisplay::parameterChanged(const juce::String&, float)
+{
+    juce::MessageManager::callAsync([safeThis = juce::Component::SafePointer<NumericSpinnerDisplay>(this)]()
+    {
+        if (safeThis != nullptr)
+            safeThis->repaint();
+    });
+}
+
+void NumericSpinnerDisplay::stepValue(int delta)
+{
+    if (auto* param = apvts_.getParameter(paramId_))
+    {
+        const int cur = static_cast<int>(std::lround(param->convertFrom0to1(param->getValue())));
+        const int next = std::clamp(cur + delta, minVal_, maxVal_);
+        param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(next)));
+    }
+}
+
+void NumericSpinnerDisplay::resized()
+{
+    auto area = getLocalBounds();
+    area.removeFromBottom(14); // bottom label
+    auto spinCol = area.removeFromRight(20).reduced(1);
+    const int halfH = spinCol.getHeight() / 2;
+    upBtn_.setBounds(spinCol.removeFromTop(halfH).reduced(0, 1));
+    downBtn_.setBounds(spinCol.reduced(0, 1));
+}
+
+void NumericSpinnerDisplay::paint(juce::Graphics& g)
+{
+    auto area = getLocalBounds();
+    auto lblArea = area.removeFromBottom(14);
+    const auto lcdRect = area.toFloat().withTrimmedRight(22.0f).reduced(1.0f, 3.0f);
+
+    g.setColour(Palette::lcdBg);
+    g.fillRoundedRectangle(lcdRect, 3.0f);
+    g.setColour(Palette::borderDark);
+    g.drawRoundedRectangle(lcdRect, 3.0f, 1.2f);
+
+    int val = minVal_;
+    if (const auto* raw = apvts_.getRawParameterValue(paramId_))
+        val = std::clamp(static_cast<int>(std::lround(raw->load())), minVal_, maxVal_);
+
+    g.setColour(Palette::amberBright);
+    g.setFont(juce::FontOptions(14.5f, juce::Font::bold));
+    g.drawText(juce::String(val), lcdRect.toNearestInt(), juce::Justification::centred);
+
+    g.setColour(Palette::labelLight);
+    g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
+    g.drawText(labelText_, lblArea, juce::Justification::centred);
+}
+
+// ==============================================================================
 // GraintableDisplay
 // ==============================================================================
 GraintableDisplay::GraintableDisplay(juce::AudioProcessorValueTreeState& apvts,
@@ -94,6 +184,7 @@ GraintableDisplay::GraintableDisplay(juce::AudioProcessorValueTreeState& apvts,
     {
         btn->setColour(juce::TextButton::buttonColourId, Palette::panelDark);
         btn->setColour(juce::TextButton::textColourOffId, Palette::amberBright);
+        btn->setWantsKeyboardFocus(false);
         addAndMakeVisible(btn);
     }
 
@@ -175,21 +266,22 @@ void GraintableDisplay::showCategoryMenu()
 
 void GraintableDisplay::mouseUp(const juce::MouseEvent& e)
 {
-    if (e.mouseWasClicked() && e.x < getWidth() - 42)
+    if (e.mouseWasClicked() && e.x < getWidth() - 26)
         showCategoryMenu();
 }
 
 void GraintableDisplay::resized()
 {
-    auto area = getLocalBounds().reduced(2);
-    auto spinCol = area.removeFromRight(36);
-    prevBtn_.setBounds(spinCol.removeFromLeft(18).reduced(1));
+    auto area = getLocalBounds().reduced(1);
+    auto spinCol = area.removeFromRight(22);
+    const int halfH = spinCol.getHeight() / 2;
+    prevBtn_.setBounds(spinCol.removeFromTop(halfH).reduced(1));
     nextBtn_.setBounds(spinCol.reduced(1));
 }
 
 void GraintableDisplay::paint(juce::Graphics& g)
 {
-    const auto lcdRect = getLocalBounds().toFloat().withTrimmedRight(40.0f).reduced(1.0f);
+    const auto lcdRect = getLocalBounds().toFloat().withTrimmedRight(24.0f).reduced(1.0f);
     g.setColour(Palette::lcdBg);
     g.fillRoundedRectangle(lcdRect, 3.0f);
     g.setColour(Palette::borderDark);
@@ -205,8 +297,8 @@ void GraintableDisplay::paint(juce::Graphics& g)
 
     const auto& table = library_.getTable(static_cast<std::size_t>(tableIdx));
 
-    // Waveform preview on right half of LCD
-    const auto waveRect = lcdRect.withTrimmedLeft(lcdRect.getWidth() * 0.54f).reduced(4.0f, 4.0f);
+    // Waveform preview on right side of LCD
+    const auto waveRect = lcdRect.withTrimmedLeft(lcdRect.getWidth() * 0.62f).reduced(3.0f, 4.0f);
     g.setColour(Palette::lcdGrid);
     g.drawRect(waveRect, 1.0f);
     g.drawHorizontalLine(static_cast<int>(waveRect.getCentreY()), waveRect.getX(), waveRect.getRight());
@@ -235,18 +327,18 @@ void GraintableDisplay::paint(juce::Graphics& g)
         g.strokePath(wavePath, juce::PathStrokeType(1.3f));
     }
 
-    // Text readout on left half of LCD
-    const auto textRect = lcdRect.withTrimmedRight(lcdRect.getWidth() * 0.46f).reduced(6.0f, 3.0f);
+    // Text readout on left side of LCD
+    const auto textRect = lcdRect.withTrimmedRight(lcdRect.getWidth() * 0.38f).reduced(5.0f, 3.0f);
     g.setColour(Palette::amberBright);
-    g.setFont(juce::FontOptions(11.5f, juce::Font::bold));
-    g.drawFittedText(table.name, textRect.toNearestInt().removeFromTop(16), juce::Justification::centredLeft, 1);
+    g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+    g.drawFittedText(table.name, textRect.toNearestInt().removeFromTop(18), juce::Justification::centredLeft, 1, 0.72f);
 
     const juce::String meta = juce::String(dsp::categoryToString(table.category))
                             + " | " + juce::String(static_cast<int>(table.numGrains())) + "G "
-                            + (table.motionPattern == dsp::MotionPattern::Forward ? "FWD" : "FWD<>BWD");
-    g.setColour(Palette::amberGlow.withAlpha(0.85f));
-    g.setFont(juce::FontOptions(9.0f));
-    g.drawFittedText(meta, textRect.toNearestInt().removeFromBottom(13), juce::Justification::centredLeft, 1);
+                            + (table.motionPattern == dsp::MotionPattern::Forward ? "FWD" : "F/B");
+    g.setColour(Palette::amberGlow.withAlpha(0.88f));
+    g.setFont(juce::FontOptions(8.8f));
+    g.drawFittedText(meta, textRect.toNearestInt().removeFromBottom(14), juce::Justification::centredLeft, 1, 0.72f);
 }
 
 // ==============================================================================
@@ -263,6 +355,7 @@ ModCurveDisplay::ModCurveDisplay(juce::AudioProcessorValueTreeState& apvts,
     {
         btn->setColour(juce::TextButton::buttonColourId, Palette::panelDark);
         btn->setColour(juce::TextButton::textColourOffId, Palette::amberBright);
+        btn->setWantsKeyboardFocus(false);
         addAndMakeVisible(btn);
     }
 
@@ -322,21 +415,22 @@ void ModCurveDisplay::showCurveMenu()
 
 void ModCurveDisplay::mouseUp(const juce::MouseEvent& e)
 {
-    if (e.mouseWasClicked() && e.x < getWidth() - 40)
+    if (e.mouseWasClicked() && e.x < getWidth() - 26)
         showCurveMenu();
 }
 
 void ModCurveDisplay::resized()
 {
-    auto area = getLocalBounds().reduced(2);
-    auto spinCol = area.removeFromRight(36);
-    prevBtn_.setBounds(spinCol.removeFromLeft(18).reduced(1));
+    auto area = getLocalBounds().reduced(1);
+    auto spinCol = area.removeFromRight(22);
+    const int halfH = spinCol.getHeight() / 2;
+    prevBtn_.setBounds(spinCol.removeFromTop(halfH).reduced(1));
     nextBtn_.setBounds(spinCol.reduced(1));
 }
 
 void ModCurveDisplay::paint(juce::Graphics& g)
 {
-    const auto lcdRect = getLocalBounds().toFloat().withTrimmedRight(40.0f).reduced(1.0f);
+    const auto lcdRect = getLocalBounds().toFloat().withTrimmedRight(24.0f).reduced(1.0f);
     g.setColour(Palette::lcdBg);
     g.fillRoundedRectangle(lcdRect, 3.0f);
     g.setColour(Palette::borderDark);
@@ -403,6 +497,7 @@ ModeSelectorLEDGroup::ModeSelectorLEDGroup(juce::AudioProcessorValueTreeState& a
 
     cycleBtn_.setColour(juce::TextButton::buttonColourId, Palette::panelDark);
     cycleBtn_.setColour(juce::TextButton::textColourOffId, Palette::labelLight);
+    cycleBtn_.setWantsKeyboardFocus(false);
     cycleBtn_.setTooltip(tooltipText + " (Click Mode or any option name)");
     cycleBtn_.onClick = [this]()
     {
@@ -442,12 +537,12 @@ void ModeSelectorLEDGroup::setModeIndex(int idx)
 void ModeSelectorLEDGroup::resized()
 {
     auto area = getLocalBounds();
-    cycleBtn_.setBounds(area.removeFromBottom(20).reduced(1));
+    cycleBtn_.setBounds(area.removeFromBottom(22).reduced(1));
     itemRects_.clear();
     if (modeNames_.isEmpty())
         return;
 
-    const int rowH = area.getHeight() / modeNames_.size();
+    const int rowH = std::max(14, area.getHeight() / modeNames_.size());
     for (int i = 0; i < modeNames_.size(); ++i)
         itemRects_.push_back(area.removeFromTop(rowH).reduced(1));
 }
@@ -466,7 +561,7 @@ void ModeSelectorLEDGroup::mouseUp(const juce::MouseEvent& e)
 
 void ModeSelectorLEDGroup::paint(juce::Graphics& g)
 {
-    const auto listArea = getLocalBounds().withTrimmedBottom(22).toFloat();
+    const auto listArea = getLocalBounds().withTrimmedBottom(24).toFloat();
     g.setColour(Palette::lcdBg);
     g.fillRoundedRectangle(listArea, 3.0f);
     g.setColour(Palette::borderDark);
@@ -481,11 +576,17 @@ void ModeSelectorLEDGroup::paint(juce::Graphics& g)
         const auto r = itemRects_[static_cast<std::size_t>(i)];
         if (isActive)
         {
-            g.setColour(Palette::amberGlow.withAlpha(0.22f));
+            g.setColour(Palette::amberGlow.withAlpha(0.20f));
             g.fillRoundedRectangle(r.toFloat(), 2.0f);
         }
-        g.setColour(isActive ? Palette::amberBright : Palette::amberDim.brighter(0.35f));
-        g.drawFittedText(modeNames_[i], r.reduced(4, 0), juce::Justification::centredLeft, 1);
+
+        const float dotX = static_cast<float>(r.getX() + 6);
+        const float dotY = static_cast<float>(r.getCentreY());
+        g.setColour(isActive ? Palette::amberBright : Palette::amberDim.withAlpha(0.4f));
+        g.fillEllipse(dotX - 2.5f, dotY - 2.5f, 5.0f, 5.0f);
+
+        g.setColour(isActive ? Palette::amberBright : Palette::labelMuted);
+        g.drawFittedText(modeNames_[i], r.withTrimmedLeft(12).reduced(2, 0), juce::Justification::centredLeft, 1);
     }
 }
 
@@ -669,7 +770,10 @@ RoutingDiagramPanel::RoutingDiagramPanel(juce::AudioProcessorValueTreeState& apv
     btnFltBToA_.setTooltip("Route Filter B output -> Shaper / Filter A in series");
 
     for (auto* b : { &btnOscAToA_, &btnOscAToB_, &btnOscBToA_, &btnOscBToB_, &btnFltBToA_ })
+    {
+        b->setWantsKeyboardFocus(false);
         addAndMakeVisible(b);
+    }
 
     attAToA_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, params::routeOscAToA, btnOscAToA_);
     attAToB_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, params::routeOscAToB, btnOscAToB_);
@@ -703,15 +807,19 @@ bool RoutingDiagramPanel::getParamBool(const char* id) const
 
 void RoutingDiagramPanel::resized()
 {
-    auto area = getLocalBounds().reduced(6, 20);
-    auto topRow = area.removeFromTop(26);
-    btnOscAToA_.setBounds(topRow.removeFromLeft(62).reduced(2));
-    btnOscAToB_.setBounds(topRow.removeFromLeft(62).reduced(2));
-    btnOscBToB_.setBounds(topRow.removeFromRight(62).reduced(2));
+    auto area = getLocalBounds().reduced(8, 7);
+    const int btnW = 92;
+    const int btnH = area.getHeight();
 
-    auto botRow = area.removeFromBottom(26);
-    btnOscBToA_.setBounds(botRow.removeFromLeft(62).reduced(2));
-    btnFltBToA_.setBounds(botRow.removeFromRight(68).reduced(2));
+    // Align buttons horizontally across the signal-flow strip matching Osc A -> Filters <- Osc B
+    const int cx = area.getCentreX();
+    btnOscAToA_.setBounds(area.getX() + 94, area.getY(), btnW, btnH);
+    btnOscAToB_.setBounds(area.getX() + 196, area.getY(), btnW, btnH);
+
+    btnFltBToA_.setBounds(cx - btnW / 2, area.getY(), btnW, btnH);
+
+    btnOscBToA_.setBounds(area.getRight() - 196 - btnW, area.getY(), btnW, btnH);
+    btnOscBToB_.setBounds(area.getRight() - 94 - btnW, area.getY(), btnW, btnH);
 }
 
 void RoutingDiagramPanel::paint(juce::Graphics& g)
@@ -722,42 +830,39 @@ void RoutingDiagramPanel::paint(juce::Graphics& g)
     g.setColour(Palette::borderDark);
     g.drawRoundedRectangle(b, 4.0f, 1.0f);
 
-    g.setColour(Palette::labelLight);
-    g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
-    g.drawText("ROUTING MATRIX", b.toNearestInt().removeFromTop(18).reduced(6, 2), juce::Justification::centredLeft);
-
-    // Draw live signal path schematic in middle band
-    const auto mid = b.reduced(10.0f, 0.0f).withTop(b.getCentreY() - 10.0f).withHeight(22.0f);
-    const bool aToA = getParamBool(params::routeOscAToA);
-    const bool aToB = getParamBool(params::routeOscAToB);
-    const bool bToB = getParamBool(params::routeOscBToB);
-    const bool bToA = getParamBool(params::routeOscBToA) && !bToB;
+    const bool aToA  = getParamBool(params::routeOscAToA);
+    const bool aToB  = getParamBool(params::routeOscAToB);
+    const bool bToB  = getParamBool(params::routeOscBToB);
+    const bool bToA  = getParamBool(params::routeOscBToA) && !bToB;
     const bool fbToA = getParamBool(params::routeFilterBToA);
 
-    auto drawBus = [&](float x1, float y1, float x2, float y2, bool active)
+    auto drawTrace = [&](float x1, float y1, float x2, float y2, bool active)
     {
-        g.setColour(active ? Palette::amberBright : Palette::amberDim.withAlpha(0.5f));
+        g.setColour(active ? Palette::amberBright : Palette::amberDim.withAlpha(0.45f));
         g.drawLine(x1, y1, x2, y2, active ? 2.2f : 1.0f);
     };
 
-    const float xL = mid.getX();
-    const float xM = mid.getCentreX();
-    const float xR = mid.getRight();
-    const float yTop = mid.getY() + 3.0f;
-    const float yBot = mid.getBottom() - 3.0f;
+    const float cy = b.getCentreY();
+    const float leftSrcX  = b.getX() + 56.0f;
+    const float rightSrcX = b.getRight() - 56.0f;
 
-    drawBus(xL, yTop, xM - 8.0f, yTop, aToA);          // Osc A -> Bus A
-    drawBus(xL, yTop, xM - 8.0f, yBot, aToB);          // Osc A -> Bus B
-    drawBus(xL, yBot, xM - 8.0f, yBot, bToB);          // Osc B -> Bus B
-    drawBus(xL, yBot, xM - 8.0f, yTop, bToA);          // Osc B -> Bus A
-    drawBus(xM + 8.0f, yBot, xR, yTop, fbToA);         // Filter B -> Filter A
-    drawBus(xM + 8.0f, yTop, xR, yTop, aToA || bToA || fbToA); // Bus A -> Out A
-    drawBus(xM + 8.0f, yBot, xR, yBot, (aToB || bToB) && !fbToA); // Bus B -> Out B
+    // Vertical feed arrows from Osc A (left) and Osc B (right)
+    drawTrace(leftSrcX,  b.getY() + 2.0f, leftSrcX,  cy, aToA || aToB);
+    drawTrace(leftSrcX,  cy, static_cast<float>(btnOscAToA_.getX() - 4), cy, aToA || aToB);
+    drawTrace(static_cast<float>(btnOscAToA_.getRight() + 2), cy, static_cast<float>(btnOscAToB_.getX() - 2), cy, aToB);
 
-    g.setFont(juce::FontOptions(8.5f, juce::Font::bold));
+    drawTrace(rightSrcX, b.getY() + 2.0f, rightSrcX, cy, bToA || bToB);
+    drawTrace(static_cast<float>(btnOscBToB_.getRight() + 4), cy, rightSrcX, cy, bToA || bToB);
+    drawTrace(static_cast<float>(btnOscBToA_.getRight() + 2), cy, static_cast<float>(btnOscBToB_.getX() - 2), cy, bToA);
+
+    // Center Filter B -> Shaper/Filter A bridge trace
+    drawTrace(static_cast<float>(btnOscAToB_.getRight() + 6), cy, static_cast<float>(btnFltBToA_.getX() - 6), cy, fbToA);
+    drawTrace(static_cast<float>(btnFltBToA_.getRight() + 6), cy, static_cast<float>(btnOscBToA_.getX() - 6), cy, fbToA);
+
     g.setColour(Palette::labelMuted);
-    g.drawText("SHP/FA", static_cast<int>(xM - 22), static_cast<int>(yTop - 7), 44, 14, juce::Justification::centred);
-    g.drawText("FLT B",  static_cast<int>(xM - 22), static_cast<int>(yBot - 7), 44, 14, juce::Justification::centred);
+    g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
+    g.drawText("OSC A", static_cast<int>(b.getX() + 8), static_cast<int>(b.getY()), 48, static_cast<int>(b.getHeight()), juce::Justification::centredLeft);
+    g.drawText("OSC B", static_cast<int>(b.getRight() - 56), static_cast<int>(b.getY()), 48, static_cast<int>(b.getHeight()), juce::Justification::centredRight);
 }
 
 // ==============================================================================
@@ -770,6 +875,7 @@ PresetBar::PresetBar(GraintableSynthProcessor& processor)
     {
         btn->setColour(juce::TextButton::buttonColourId, Palette::panelDark);
         btn->setColour(juce::TextButton::textColourOffId, Palette::amberBright);
+        btn->setWantsKeyboardFocus(false);
         addAndMakeVisible(btn);
     }
 
@@ -913,15 +1019,15 @@ void PresetBar::loadPresetDialog()
 
 void PresetBar::resized()
 {
-    auto area = getLocalBounds().reduced(6, 4);
-    area.removeFromLeft(220); // Title brand zone
-    prevBtn_.setBounds(area.removeFromLeft(24).reduced(1));
+    auto area = getLocalBounds().reduced(16, 4);
+    area.removeFromLeft(224); // Title brand zone inside rack ears
+    prevBtn_.setBounds(area.removeFromLeft(28).reduced(1));
     presetMenuBtn_.setBounds(area.removeFromLeft(260).reduced(1));
-    nextBtn_.setBounds(area.removeFromLeft(24).reduced(1));
+    nextBtn_.setBounds(area.removeFromLeft(28).reduced(1));
     area.removeFromLeft(8);
-    initBtn_.setBounds(area.removeFromLeft(44).reduced(1));
-    saveBtn_.setBounds(area.removeFromLeft(46).reduced(1));
-    loadBtn_.setBounds(area.removeFromLeft(46).reduced(1));
+    initBtn_.setBounds(area.removeFromLeft(46).reduced(1));
+    saveBtn_.setBounds(area.removeFromLeft(48).reduced(1));
+    loadBtn_.setBounds(area.removeFromLeft(48).reduced(1));
 }
 
 void PresetBar::paint(juce::Graphics& g)
@@ -933,9 +1039,12 @@ void PresetBar::paint(juce::Graphics& g)
     g.drawLine(0.0f, b.getBottom() - 1.0f, b.getWidth(), b.getBottom() - 1.0f, 1.5f);
 
     // Brand plaque
+    g.setColour(Palette::labelLight);
+    g.setFont(juce::FontOptions(14.0f, juce::Font::bold));
+    g.drawText("MALSTROM", 20, 4, 88, 26, juce::Justification::centredLeft);
     g.setColour(Palette::amberBright);
-    g.setFont(juce::FontOptions(14.5f, juce::Font::bold));
-    g.drawText("GRAINTABLE SYNTHESIZER", 12, 4, 210, 26, juce::Justification::centredLeft);
+    g.setFont(juce::FontOptions(11.5f, juce::Font::bold));
+    g.drawText("GRAINTABLE SYNTH", 104, 5, 130, 26, juce::Justification::centredLeft);
 
     // Right-side telemetry: MIDI LED + Voices + Stereo Peak Meter
     const int rightX = getWidth() - 250;

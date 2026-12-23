@@ -299,6 +299,57 @@ void PresetManager::buildFactoryPresets()
         { fenvAmount, 0.75f }, { fenvInvert, 1.0f }, { fenvDecay, 0.85f },
         { masterSpread, 0.85f }
     }));
+
+    // 25. Lead — Square*4 Classic Lead (uses table 16: Analog Square*4)
+    factoryPresets_.push_back(makePreset("Square*4 Classic Lead", "Lead / Sync", {
+        { oscAOn, 1.0f }, { oscATable, 16.0f }, { oscAIndex, 16.0f }, { oscAMotion, 0.56f }, { oscAShift, 0.08f },
+        { oscBOn, 1.0f }, { oscBTable, 17.0f }, { oscBIndex, 28.0f }, { oscBMotion, 0.44f }, { oscBCent, 7.0f }, { oscBVol, 0.55f },
+        { shaperOn, 1.0f }, { shaperMode, 1.0f }, { shaperAmt, 0.30f },
+        { fltAOn, 1.0f }, { fltAMode, 0.0f }, { fltAFreq, 2600.0f }, { fltARes, 0.42f }, { fltAKbd, 1.0f },
+        { fenvAmount, 0.50f }, { fenvDecay, 0.32f }, { fenvSustain, 0.35f },
+        { routeOscAToA, 1.0f }, { routeOscBToA, 1.0f }, { routeOscBToB, 0.0f },
+        { masterSpread, 0.65f }
+    }));
+
+    // 26. Pad — Sawtooth*4 Supersaw Pad (uses table 17 & 23)
+    factoryPresets_.push_back(makePreset("Sawtooth*4 Ensemble", "Pad / Atmospheric", {
+        { oscAOn, 1.0f }, { oscATable, 17.0f }, { oscAIndex, 12.0f }, { oscAMotion, 0.55f },
+        { oscAAttack, 0.25f }, { oscADecay, 0.8f }, { oscASustain, 0.88f }, { oscARelease, 0.85f },
+        { oscBOn, 1.0f }, { oscBTable, 23.0f }, { oscBOct, 1.0f }, { oscBVol, 0.50f }, { oscBCent, -9.0f }, { oscBMotion, 0.48f },
+        { oscBAttack, 0.35f }, { oscBSustain, 0.85f }, { oscBRelease, 0.95f },
+        { fltAOn, 1.0f }, { fltAMode, 0.0f }, { fltAFreq, 1800.0f }, { fltARes, 0.25f },
+        { fltBOn, 1.0f }, { fltBMode, 0.0f }, { fltBFreq, 3200.0f }, { fltBRes, 0.20f },
+        { masterSpread, 0.88f }
+    }));
+
+    // 27. Bass — Hard Sync Graintable (uses table 22: Digital Hard Sync & 21: Sub Bass)
+    factoryPresets_.push_back(makePreset("Hard Sync Cutter", "Bass", {
+        { oscAOn, 1.0f }, { oscATable, 22.0f }, { oscAIndex, 24.0f }, { oscAMotion, 0.68f }, { oscAShift, 0.15f },
+        { oscBOn, 1.0f }, { oscBTable, 21.0f }, { oscBOct, -1.0f }, { oscBVol, 0.72f }, { oscBMotion, 0.25f },
+        { shaperOn, 1.0f }, { shaperMode, 2.0f }, { shaperAmt, 0.32f },
+        { fltAOn, 1.0f }, { fltAMode, 0.0f }, { fltAFreq, 950.0f }, { fltARes, 0.54f },
+        { fenvAmount, 0.60f }, { fenvDecay, 0.22f }, { fenvSustain, 0.20f },
+        { routeOscAToA, 1.0f }, { routeOscBToA, 1.0f }, { routeOscBToB, 0.0f },
+        { masterSpread, 0.22f }
+    }));
+
+    // 28. Keys — Organ*4 Drawbar (uses table 24: Digital Organ*4)
+    factoryPresets_.push_back(makePreset("Organ*4 Drawbar", "Keys / Synth", {
+        { oscAOn, 1.0f }, { oscATable, 24.0f }, { oscAIndex, 20.0f }, { oscAMotion, 0.48f },
+        { oscBOn, 1.0f }, { oscBTable, 19.0f }, { oscBOct, 1.0f }, { oscBVol, 0.38f }, { oscBMotion, 0.35f },
+        { modAOn, 1.0f }, { modACurve, 0.0f }, { modARate, 0.48f }, { modAPitch, 0.04f }, { modAIndex, 0.15f },
+        { fltAOn, 1.0f }, { fltAMode, 0.0f }, { fltAFreq, 4200.0f }, { fltARes, 0.18f },
+        { masterSpread, 0.58f }
+    }));
+
+    // 29. Pluck — Harp & Chime (uses table 28: Organic Pluck Harp & 27: Crystal Chime)
+    factoryPresets_.push_back(makePreset("Harp & Chime Pluck", "Pluck / Mallet", {
+        { oscAOn, 1.0f }, { oscATable, 28.0f }, { oscAIndex, 0.0f }, { oscAMotion, 0.72f },
+        { oscAAttack, 0.001f }, { oscADecay, 0.55f }, { oscASustain, 0.05f }, { oscARelease, 0.42f },
+        { oscBOn, 1.0f }, { oscBTable, 27.0f }, { oscBOct, 1.0f }, { oscBVol, 0.42f }, { oscBMotion, 0.65f },
+        { oscBAttack, 0.001f }, { oscBDecay, 0.42f }, { oscBSustain, 0.0f }, { oscBRelease, 0.35f },
+        { masterSpread, 0.70f }
+    }));
 }
 
 juce::File PresetManager::getUserPresetsDirectory() const

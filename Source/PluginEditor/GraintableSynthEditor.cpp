@@ -66,9 +66,13 @@ GraintableSynthEditor::ContentRoot::ContentRoot(GraintableSynthProcessor& proc)
     };
 
     // Play & MIDI Left Column
-    kPoly_    = makeKnob(params::playPolyphony, "POLY", "Maximum Polyphony (1-16 voices)");
+    spinPoly_ = std::make_unique<ui::NumericSpinnerDisplay>(
+        apvts_, params::playPolyphony, "POLYPHONY", 1, 16, "Maximum Polyphony (1-16 voices)");
+    addAndMakeVisible(*spinPoly_);
     kPorta_   = makeKnob(params::playPorta, "PORTA", "Portamento pitch glide time");
-    kPBRange_ = makeKnob(params::playPBRange, "RANGE", "Pitch Bend Range in semitones (0-24)");
+    spinPBRange_ = std::make_unique<ui::NumericSpinnerDisplay>(
+        apvts_, params::playPBRange, "RANGE", 0, 24, "Pitch Bend Range in semitones (0-24)");
+    addAndMakeVisible(*spinPBRange_);
     btnLegato_.setTooltip("Legato: monophonic glide on overlapping notes, polyphonic on separated notes");
     addAndMakeVisible(btnLegato_);
     attLegato_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, params::playLegato, btnLegato_);
@@ -265,6 +269,9 @@ GraintableSynthEditor::ContentRoot::ContentRoot(GraintableSynthProcessor& proc)
         b->setWantsKeyboardFocus(false);
     }
 
+    for (auto* pwr : { &btnOscAOn_, &btnOscBOn_, &btnModAOn_, &btnModBOn_, &btnShaperOn_, &btnFltAOn_, &btnFltBOn_ })
+        pwr->getProperties().set("powerLed", true);
+
     setSize(kBaseWidth, kBaseHeight);
 }
 
@@ -299,57 +306,59 @@ void GraintableSynthEditor::ContentRoot::layoutPlayColumn(juce::Rectangle<int> b
     rectPlay_ = bounds;
     auto area = bounds.reduced(8, 22);
 
-    // Top row: Poly, Porta, Legato
+    // Top row: Polyphony LCD spinner, Porta knob, Legato toggle
     auto topRow = area.removeFromTop(62);
-    kPoly_->setBounds(topRow.removeFromLeft(50));
-    kPorta_->setBounds(topRow.removeFromLeft(50));
-    auto legBox = topRow.reduced(2);
-    btnLegato_.setBounds(legBox.withSizeKeepingCentre(74, 24));
+    spinPoly_->setBounds(topRow.removeFromLeft(72).reduced(2, 4));
+    kPorta_->setBounds(topRow.removeFromLeft(64));
+    btnLegato_.setBounds(topRow.reduced(2).withSizeKeepingCentre(66, 24));
 
-    area.removeFromTop(4);
+    area.removeFromTop(6);
 
-    // Wheels row: Pitch Bend, Mod Wheel, PB Range
-    auto wheelRow = area.removeFromTop(126);
-    auto pbCol = wheelRow.removeFromLeft(52);
+    // Wheels row: Pitch Bend, Mod Wheel, PB Range LCD spinner
+    auto wheelRow = area.removeFromTop(128);
+    auto pbCol = wheelRow.removeFromLeft(56);
     pbCol.removeFromBottom(14);
-    pitchWheel_.setBounds(pbCol.reduced(6, 2));
+    pitchWheel_.setBounds(pbCol.reduced(7, 2));
 
-    auto mwCol = wheelRow.removeFromLeft(52);
+    auto mwCol = wheelRow.removeFromLeft(56);
     mwCol.removeFromBottom(14);
-    modWheel_.setBounds(mwCol.reduced(6, 2));
+    modWheel_.setBounds(mwCol.reduced(7, 2));
 
     auto rangeCol = wheelRow.reduced(4);
-    kPBRange_->setBounds(rangeCol.withSizeKeepingCentre(56, 62));
+    spinPBRange_->setBounds(rangeCol.withSizeKeepingCentre(74, 54));
 
     area.removeFromTop(6);
 
     // Velocity Matrix
-    auto velZone = area.removeFromTop(168);
-    velZone.removeFromTop(16); // header label
-    auto velRow1 = velZone.removeFromTop(62);
-    kVelLvlA_->setBounds(velRow1.removeFromLeft(52));
-    kVelLvlB_->setBounds(velRow1.removeFromLeft(52));
-    kVelFEnv_->setBounds(velRow1.removeFromLeft(52));
+    rectVelBox_ = area.removeFromTop(184);
+    auto velZone = rectVelBox_.reduced(6, 4);
+    velZone.removeFromTop(18); // VELOCITY header
+    auto velRow1 = velZone.removeFromTop(72);
+    kVelLvlA_->setBounds(velRow1.removeFromLeft(62));
+    kVelLvlB_->setBounds(velRow1.removeFromLeft(62));
+    kVelFEnv_->setBounds(velRow1);
 
-    auto velRow2 = velZone.removeFromTop(62);
-    kVelAtk_->setBounds(velRow2.removeFromLeft(44));
-    kVelShift_->setBounds(velRow2.removeFromLeft(44));
-    kVelMod_->setBounds(velRow2.removeFromLeft(44));
-    swVelTarget_.setBounds(velRow2.reduced(2, 6));
+    auto velRow2 = velZone.removeFromTop(72);
+    kVelAtk_->setBounds(velRow2.removeFromLeft(48));
+    kVelShift_->setBounds(velRow2.removeFromLeft(48));
+    kVelMod_->setBounds(velRow2.removeFromLeft(48));
+    swVelTarget_.setBounds(velRow2.reduced(2, 8));
 
     area.removeFromTop(6);
 
     // Mod Wheel Matrix
-    auto mwZone = area;
-    mwZone.removeFromTop(16);
-    auto mwRow1 = mwZone.removeFromTop(62);
-    kMWIndex_->setBounds(mwRow1.removeFromLeft(46));
-    kMWShift_->setBounds(mwRow1.removeFromLeft(46));
-    kMWFilter_->setBounds(mwRow1.removeFromLeft(46));
-    kMWMod_->setBounds(mwRow1.removeFromLeft(46));
+    rectMWBox_ = area;
+    auto mwZone = rectMWBox_.reduced(6, 4);
+    mwZone.removeFromTop(18); // MOD WHEEL header
+    auto mwRow1 = mwZone.removeFromTop(74);
+    const int mkW = mwRow1.getWidth() / 4;
+    kMWIndex_->setBounds(mwRow1.removeFromLeft(mkW));
+    kMWShift_->setBounds(mwRow1.removeFromLeft(mkW));
+    kMWFilter_->setBounds(mwRow1.removeFromLeft(mkW));
+    kMWMod_->setBounds(mwRow1);
 
-    auto mwRow2 = mwZone.removeFromTop(52);
-    swMWTarget_.setBounds(mwRow2.withSizeKeepingCentre(44, 46));
+    auto mwRow2 = mwZone;
+    swMWTarget_.setBounds(mwRow2.withSizeKeepingCentre(64, 48));
 }
 
 void GraintableSynthEditor::ContentRoot::layoutOscillatorSection(juce::Rectangle<int> bounds, bool isOscB)
@@ -357,7 +366,7 @@ void GraintableSynthEditor::ContentRoot::layoutOscillatorSection(juce::Rectangle
     if (isOscB) rectOscB_ = bounds;
     else        rectOscA_ = bounds;
 
-    auto area = bounds.reduced(8, 6);
+    auto area = bounds.reduced(8, 22);
     auto& btnOn = isOscB ? btnOscBOn_ : btnOscAOn_;
     auto& disp = isOscB ? dispOscB_ : dispOscA_;
     auto& slIdx = isOscB ? slIndexB_ : slIndexA_;
@@ -372,34 +381,34 @@ void GraintableSynthEditor::ContentRoot::layoutOscillatorSection(juce::Rectangle
     auto& sS = isOscB ? slSusB_ : slSusA_;
     auto& sR = isOscB ? slRelB_ : slRelA_;
 
-    // Top bar: On/Off + LCD Graintable Display
-    auto topBar = area.removeFromTop(40);
-    btnOn.setBounds(topBar.removeFromLeft(78).reduced(2, 6));
-    topBar.removeFromLeft(6);
+    // Right side: Vol + ADSR faders
+    auto rightEnv = area.removeFromRight(182);
+    kVol->setBounds(rightEnv.removeFromLeft(56).withSizeKeepingCentre(54, 72));
+    const int faderW = rightEnv.getWidth() / 4;
+    sA->setBounds(rightEnv.removeFromLeft(faderW).reduced(2, 2));
+    sD->setBounds(rightEnv.removeFromLeft(faderW).reduced(2, 2));
+    sS->setBounds(rightEnv.removeFromLeft(faderW).reduced(2, 2));
+    sR->setBounds(rightEnv.reduced(2, 2));
+
+    area.removeFromRight(6);
+
+    // Top bar: Red LED Power + Wide Graintable LCD Display
+    auto topBar = area.removeFromTop(48);
+    btnOn.setBounds(topBar.removeFromLeft(66).reduced(1, 10));
+    topBar.removeFromLeft(4);
     disp.setBounds(topBar);
 
     area.removeFromTop(6);
 
-    // Right side: Vol + ADSR
-    auto rightEnv = area.removeFromRight(176);
-    kVol->setBounds(rightEnv.removeFromLeft(54).withSizeKeepingCentre(52, 64));
-    const int faderW = rightEnv.getWidth() / 4;
-    sA->setBounds(rightEnv.removeFromLeft(faderW).reduced(2));
-    sD->setBounds(rightEnv.removeFromLeft(faderW).reduced(2));
-    sS->setBounds(rightEnv.removeFromLeft(faderW).reduced(2));
-    sR->setBounds(rightEnv.reduced(2));
-
-    area.removeFromRight(6);
-
     // Index slider row
     auto idxRow = area.removeFromTop(26);
-    idxRow.removeFromLeft(44); // space for "INDEX" label painted in background
+    idxRow.removeFromLeft(44); // space for "INDEX" label
     slIdx.setBounds(idxRow);
 
     area.removeFromTop(6);
 
     // Knobs row: Motion, Shift, Octave, Semi, Cent
-    auto knobRow = area.removeFromTop(66);
+    auto knobRow = area;
     const int kw = knobRow.getWidth() / 5;
     kMot->setBounds(knobRow.removeFromLeft(kw));
     kShf->setBounds(knobRow.removeFromLeft(kw));
@@ -413,7 +422,7 @@ void GraintableSynthEditor::ContentRoot::layoutModulatorSection(juce::Rectangle<
     if (isModB) rectModB_ = bounds;
     else        rectModA_ = bounds;
 
-    auto area = bounds.reduced(8, 6);
+    auto area = bounds.reduced(8, 22);
     auto& btnOn = isModB ? btnModBOn_ : btnModAOn_;
     auto& btnSync = isModB ? btnModBSync_ : btnModASync_;
     auto& btnOS = isModB ? btnModBOneShot_ : btnModAOneShot_;
@@ -421,82 +430,77 @@ void GraintableSynthEditor::ContentRoot::layoutModulatorSection(juce::Rectangle<
     auto& swTgt = isModB ? swModBTarget_ : swModATarget_;
     auto& kRate = isModB ? kModBRate_ : kModARate_;
 
-    auto leftCol = area.removeFromLeft(166);
-    auto btnRow = leftCol.removeFromTop(26);
-    btnOn.setBounds(btnRow.removeFromLeft(78).reduced(1));
-    btnSync.setBounds(btnRow.removeFromLeft(44).reduced(1));
-    btnOS.setBounds(btnRow.reduced(1));
+    auto leftCol = area.removeFromLeft(182);
+    auto btnRow = leftCol.removeFromTop(24);
+    btnOn.setBounds(btnRow.removeFromLeft(66).reduced(1));
+    btnSync.setBounds(btnRow.removeFromLeft(50).reduced(1));
+    btnOS.setBounds(btnRow.reduced(1)); // 64px wide -> "1-SHOT" renders completely!
 
     leftCol.removeFromTop(4);
     disp.setBounds(leftCol);
 
     area.removeFromLeft(6);
-    kRate->setBounds(area.removeFromLeft(56).withSizeKeepingCentre(54, 64));
-    swTgt.setBounds(area.removeFromLeft(40).withSizeKeepingCentre(36, 56));
+    kRate->setBounds(area.removeFromLeft(52).withSizeKeepingCentre(50, 72));
+    swTgt.setBounds(area.removeFromLeft(36).withSizeKeepingCentre(34, 58));
     area.removeFromLeft(4);
 
     if (!isModB)
     {
         const int kw = area.getWidth() / 3;
-        kModAPitch_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(56, 64));
-        kModAIndex_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(56, 64));
-        kModAShift_->setBounds(area.withSizeKeepingCentre(56, 64));
+        kModAPitch_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(56, 72));
+        kModAIndex_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(56, 72));
+        kModAShift_->setBounds(area.withSizeKeepingCentre(56, 72));
     }
     else
     {
         const int kw = area.getWidth() / 4;
-        kModBMotion_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(50, 64));
-        kModBVol_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(50, 64));
-        kModBFilter_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(50, 64));
-        kModBModA_->setBounds(area.withSizeKeepingCentre(50, 64));
+        kModBMotion_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(46, 72));
+        kModBVol_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(46, 72));
+        kModBFilter_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(46, 72));
+        kModBModA_->setBounds(area.withSizeKeepingCentre(46, 72));
     }
 }
 
 void GraintableSynthEditor::ContentRoot::layoutBottomSection(juce::Rectangle<int> bounds)
 {
-    // Shaper (170), Routing (204), Filter A (186), Filter Env (150), Filter B (186), Output (remaining ~86)
-    rectShaper_ = bounds.removeFromLeft(166);
+    // Shaper (152), Filter A (212), Filter Env (184), Filter B (212), Output (140) = 924 with 6px gaps
+    rectShaper_ = bounds.removeFromLeft(152);
     bounds.removeFromLeft(6);
-    rectRoute_  = bounds.removeFromLeft(202);
+    rectFltA_   = bounds.removeFromLeft(212);
     bounds.removeFromLeft(6);
-    rectFltA_   = bounds.removeFromLeft(182);
+    rectFEnv_   = bounds.removeFromLeft(184);
     bounds.removeFromLeft(6);
-    rectFEnv_   = bounds.removeFromLeft(152);
-    bounds.removeFromLeft(6);
-    rectFltB_   = bounds.removeFromLeft(182);
+    rectFltB_   = bounds.removeFromLeft(212);
     bounds.removeFromLeft(6);
     rectOut_    = bounds;
 
     // Shaper
     {
-        auto a = rectShaper_.reduced(8, 6);
-        btnShaperOn_.setBounds(a.removeFromTop(24).removeFromLeft(88));
-        a.removeFromTop(4);
-        shaperModeLED_.setBounds(a.removeFromLeft(86));
+        auto a = rectShaper_.reduced(8, 22);
+        btnShaperOn_.setBounds(a.removeFromTop(24).removeFromLeft(62));
+        a.removeFromTop(6);
+        shaperModeLED_.setBounds(a.removeFromLeft(78));
         a.removeFromLeft(4);
-        kShaperAmt_->setBounds(a.withSizeKeepingCentre(56, 66));
+        kShaperAmt_->setBounds(a.withSizeKeepingCentre(54, 72));
     }
-
-    // Routing
-    routingPanel_.setBounds(rectRoute_);
 
     // Filter A & Filter B helper
     auto layoutFlt = [](juce::Rectangle<int> r,
                         juce::ToggleButton& on, juce::ToggleButton& kbd, juce::ToggleButton& env,
                         ui::ModeSelectorLEDGroup& modes, ui::LabeledKnob& freq, ui::LabeledKnob& res)
     {
-        auto a = r.reduced(8, 6);
+        auto a = r.reduced(8, 22);
         auto top = a.removeFromTop(24);
-        on.setBounds(top.removeFromLeft(82).reduced(1));
-        kbd.setBounds(top.removeFromLeft(44).reduced(1));
+        on.setBounds(top.removeFromLeft(56).reduced(1));
+        kbd.setBounds(top.removeFromLeft(62).reduced(1));
         env.setBounds(top.reduced(1));
         a.removeFromTop(6);
-        modes.setBounds(a.removeFromLeft(76));
+        modes.setBounds(a.removeFromLeft(88));
         a.removeFromLeft(6);
         auto knobs = a;
         auto topK = knobs.removeFromTop(knobs.getHeight() / 2);
-        freq.setBounds(topK.withSizeKeepingCentre(62, 64));
-        res.setBounds(knobs.withSizeKeepingCentre(62, 64));
+        freq.setBounds(topK.withSizeKeepingCentre(68, 72));
+        res.setBounds(knobs.withSizeKeepingCentre(68, 72));
     };
 
     layoutFlt(rectFltA_, btnFltAOn_, btnFltAKbd_, btnFltAEnv_, fltAModeLED_, *kFltAFreq_, *kFltARes_);
@@ -504,23 +508,23 @@ void GraintableSynthEditor::ContentRoot::layoutBottomSection(juce::Rectangle<int
 
     // Filter Env
     {
-        auto a = rectFEnv_.reduced(8, 20);
-        auto faders = a.removeFromTop(104);
+        auto a = rectFEnv_.reduced(8, 24);
+        auto faders = a.removeFromTop(126);
         const int fw = faders.getWidth() / 4;
-        slFEnvAtk_->setBounds(faders.removeFromLeft(fw).reduced(1));
-        slFEnvDec_->setBounds(faders.removeFromLeft(fw).reduced(1));
-        slFEnvSus_->setBounds(faders.removeFromLeft(fw).reduced(1));
-        slFEnvRel_->setBounds(faders.reduced(1));
-        a.removeFromTop(4);
-        btnFEnvInv_.setBounds(a.removeFromLeft(52).withSizeKeepingCentre(48, 24));
-        kFEnvAmt_->setBounds(a.withSizeKeepingCentre(56, 62));
+        slFEnvAtk_->setBounds(faders.removeFromLeft(fw).reduced(2));
+        slFEnvDec_->setBounds(faders.removeFromLeft(fw).reduced(2));
+        slFEnvSus_->setBounds(faders.removeFromLeft(fw).reduced(2));
+        slFEnvRel_->setBounds(faders.reduced(2));
+        a.removeFromTop(6);
+        btnFEnvInv_.setBounds(a.removeFromLeft(64).withSizeKeepingCentre(56, 24));
+        kFEnvAmt_->setBounds(a.withSizeKeepingCentre(62, 66));
     }
 
-    // Output
+    // Output (140px wide - full title + Vol + Spread)
     {
-        auto a = rectOut_.reduced(6, 24);
-        kMasterVol_->setBounds(a.removeFromTop(a.getHeight() / 2).withSizeKeepingCentre(60, 66));
-        kMasterSpread_->setBounds(a.withSizeKeepingCentre(60, 66));
+        auto a = rectOut_.reduced(8, 24);
+        kMasterVol_->setBounds(a.removeFromTop(a.getHeight() / 2).withSizeKeepingCentre(68, 76));
+        kMasterSpread_->setBounds(a.withSizeKeepingCentre(68, 76));
     }
 }
 
@@ -529,97 +533,136 @@ void GraintableSynthEditor::ContentRoot::resized()
     auto area = getLocalBounds();
     presetBar_.setBounds(area.removeFromTop(36));
 
+    // Rack ears left & right (14px each side)
+    area.removeFromLeft(14);
+    area.removeFromRight(14);
+
     // Bottom interactive piano & PC keyboard strip
-    auto keysStrip = area.removeFromBottom(62).reduced(10, 4);
+    auto keysStrip = area.removeFromBottom(64).reduced(8, 4);
     rectKeys_ = keysStrip;
-    auto octPanel = keysStrip.removeFromLeft(134).reduced(4, 4);
+    auto octPanel = keysStrip.removeFromLeft(138).reduced(4, 4);
     auto octBtns = octPanel.removeFromBottom(22);
     octDownBtn_.setBounds(octBtns.removeFromLeft(octBtns.getWidth() / 2).reduced(1));
     octUpBtn_.setBounds(octBtns.reduced(1));
     keyboardComp_.setBounds(keysStrip.reduced(2, 3));
 
-    auto body = area.reduced(10, 6);
-    auto playCol = body.removeFromLeft(202);
+    auto body = area.reduced(8, 6);
+    auto playCol = body.removeFromLeft(224);
     layoutPlayColumn(playCol);
 
     body.removeFromLeft(8);
 
-    auto oscRow = body.removeFromTop(168);
+    auto oscRow = body.removeFromTop(204);
     const int oscW = (oscRow.getWidth() - 8) / 2;
     layoutOscillatorSection(oscRow.removeFromLeft(oscW), false);
     oscRow.removeFromLeft(8);
     layoutOscillatorSection(oscRow, true);
 
-    body.removeFromTop(8);
+    body.removeFromTop(6);
 
-    auto modRow = body.removeFromTop(112);
+    auto modRow = body.removeFromTop(134);
     const int modW = (modRow.getWidth() - 8) / 2;
     layoutModulatorSection(modRow.removeFromLeft(modW), false);
     modRow.removeFromLeft(8);
     layoutModulatorSection(modRow, true);
 
-    body.removeFromTop(8);
+    body.removeFromTop(6);
+
+    // Horizontal Signal Routing Strip bridging Osc/Mod -> Shaper/Filter A/Filter B
+    rectRoute_ = body.removeFromTop(44);
+    routingPanel_.setBounds(rectRoute_);
+
+    body.removeFromTop(6);
     layoutBottomSection(body);
 }
 
 void GraintableSynthEditor::ContentRoot::paint(juce::Graphics& g)
 {
-    // Rack chassis & metallic faceplate gradient
     const auto full = getLocalBounds().toFloat();
     g.setColour(ui::Palette::rackChassis);
     g.fillRect(full);
 
-    const auto plate = full.reduced(4.0f, 4.0f);
+    // Metallic rack ears on left & right (14px wide)
+    const auto earLeft  = juce::Rectangle<float>(0.0f, 36.0f, 14.0f, full.getHeight() - 36.0f);
+    const auto earRight = juce::Rectangle<float>(full.getWidth() - 14.0f, 36.0f, 14.0f, full.getHeight() - 36.0f);
+    g.setColour(ui::Palette::rackEar);
+    g.fillRect(earLeft);
+    g.fillRect(earRight);
+
+    // Steel-slate metallic faceplate between rack ears
+    const auto plate = juce::Rectangle<float>(14.0f, 36.0f, full.getWidth() - 28.0f, full.getHeight() - 36.0f);
     juce::ColourGradient faceGrad(ui::Palette::faceplateTop, 0.0f, 36.0f,
                                   ui::Palette::faceplateBottom, 0.0f, plate.getBottom(), false);
     g.setGradientFill(faceGrad);
-    g.fillRoundedRectangle(plate, 4.0f);
+    g.fillRect(plate);
 
-    // Subtle rack-mount screws in corners
+    g.setColour(ui::Palette::borderDark);
+    g.drawVerticalLine(14, 36.0f, full.getHeight());
+    g.drawVerticalLine(static_cast<int>(full.getWidth() - 14.0f), 36.0f, full.getHeight());
+
+    // Rack mounting screws on ears
     auto drawScrew = [&](float cx, float cy)
     {
         g.setColour(ui::Palette::panelDark);
         g.fillEllipse(cx - 5.0f, cy - 5.0f, 10.0f, 10.0f);
-        g.setColour(ui::Palette::borderLight.withAlpha(0.5f));
-        g.drawLine(cx - 3.0f, cy - 2.0f, cx + 3.0f, cy + 2.0f, 1.2f);
+        g.setColour(ui::Palette::borderLight);
+        g.drawEllipse(cx - 4.5f, cy - 4.5f, 9.0f, 9.0f, 0.9f);
+        g.drawLine(cx - 3.0f, cy - 2.0f, cx + 3.0f, cy + 2.0f, 1.3f);
     };
-    drawScrew(12.0f, 46.0f);
-    drawScrew(full.getWidth() - 12.0f, 46.0f);
-    drawScrew(12.0f, full.getHeight() - 12.0f);
-    drawScrew(full.getWidth() - 12.0f, full.getHeight() - 12.0f);
+    drawScrew(7.0f, 52.0f);
+    drawScrew(full.getWidth() - 7.0f, 52.0f);
+    drawScrew(7.0f, full.getHeight() - 18.0f);
+    drawScrew(full.getWidth() - 7.0f, full.getHeight() - 18.0f);
 
-    auto drawModulePanel = [&](juce::Rectangle<int> r, const juce::String& title = {})
+    auto drawModulePanel = [&](juce::Rectangle<int> r, const juce::String& title = {}, bool amberTitle = false)
     {
         const auto rf = r.toFloat();
         g.setColour(ui::Palette::panelMid);
         g.fillRoundedRectangle(rf, 4.0f);
         g.setColour(ui::Palette::borderDark);
         g.drawRoundedRectangle(rf, 4.0f, 1.2f);
+        g.setColour(ui::Palette::borderLight.withAlpha(0.25f));
+        g.drawHorizontalLine(r.getY() + 1, rf.getX() + 3.0f, rf.getRight() - 3.0f);
 
         if (title.isNotEmpty())
         {
             g.setColour(ui::Palette::panelDark);
             g.fillRoundedRectangle(rf.withHeight(18.0f), 3.0f);
-            g.setColour(ui::Palette::labelLight);
+            g.setColour(amberTitle ? ui::Palette::amberBright : ui::Palette::labelLight);
             g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
             g.drawText(title, r.withHeight(18).reduced(8, 0), juce::Justification::centredLeft);
         }
     };
 
-    drawModulePanel(rectPlay_, "PLAY / MIDI CONTROLS");
-    drawModulePanel(rectOscA_);
-    drawModulePanel(rectOscB_);
-    drawModulePanel(rectModA_);
-    drawModulePanel(rectModB_);
-    drawModulePanel(rectShaper_);
-    drawModulePanel(rectFltA_);
+    drawModulePanel(rectPlay_, "PLAY / MIDI");
+    drawModulePanel(rectOscA_, "osc : A", true);
+    drawModulePanel(rectOscB_, "osc : B", true);
+    drawModulePanel(rectModA_, "mod : A", true);
+    drawModulePanel(rectModB_, "mod : B", true);
+    drawModulePanel(rectShaper_, "SHAPER");
+    drawModulePanel(rectFltA_, "FILTER A");
     drawModulePanel(rectFEnv_, "FILTER ENV");
-    drawModulePanel(rectFltB_);
+    drawModulePanel(rectFltB_, "FILTER B");
     drawModulePanel(rectOut_, "OUTPUT");
     drawModulePanel(rectKeys_);
 
+    // Sub-chassis frames inside Play column for Velocity & Mod Wheel
+    auto drawSubBox = [&](juce::Rectangle<int> r, const juce::String& label)
+    {
+        const auto rf = r.toFloat();
+        g.setColour(ui::Palette::panelInset);
+        g.fillRoundedRectangle(rf, 3.0f);
+        g.setColour(ui::Palette::borderDark);
+        g.drawRoundedRectangle(rf, 3.0f, 1.0f);
+        g.setColour(ui::Palette::amberBright);
+        g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
+        g.drawText(label, r.withHeight(16).reduced(6, 1), juce::Justification::centredLeft);
+    };
+    drawSubBox(rectVelBox_, "VELOCITY");
+    drawSubBox(rectMWBox_, "MOD WHEEL");
+
     // Keyboard octave & QWERTY hint readout
-    const auto octLcd = juce::Rectangle<int>(rectKeys_.getX() + 6, rectKeys_.getY() + 4, 124, 24);
+    const auto octLcd = juce::Rectangle<int>(rectKeys_.getX() + 6, rectKeys_.getY() + 4, 128, 24);
     g.setColour(ui::Palette::lcdBg);
     g.fillRoundedRectangle(octLcd.toFloat(), 3.0f);
     g.setColour(ui::Palette::amberBright);
@@ -629,16 +672,12 @@ void GraintableSynthEditor::ContentRoot::paint(juce::Graphics& g)
     // Inline labels for Index sliders & Play wheels
     g.setColour(ui::Palette::labelLight);
     g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
-    g.drawText("INDEX", rectOscA_.getX() + 10, rectOscA_.getY() + 56, 42, 20, juce::Justification::centredLeft);
-    g.drawText("INDEX", rectOscB_.getX() + 10, rectOscB_.getY() + 56, 42, 20, juce::Justification::centredLeft);
+    g.drawText("INDEX", rectOscA_.getX() + 10, rectOscA_.getY() + 78, 42, 22, juce::Justification::centredLeft);
+    g.drawText("INDEX", rectOscB_.getX() + 10, rectOscB_.getY() + 78, 42, 22, juce::Justification::centredLeft);
 
     g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
-    g.drawText("PB",  rectPlay_.getX() + 8,  rectPlay_.getY() + 196, 52, 14, juce::Justification::centred);
-    g.drawText("MOD", rectPlay_.getX() + 60, rectPlay_.getY() + 196, 52, 14, juce::Justification::centred);
-
-    g.setColour(ui::Palette::amberBright);
-    g.drawText("VELOCITY",  rectPlay_.getX() + 10, rectPlay_.getY() + 218, 120, 16, juce::Justification::centredLeft);
-    g.drawText("MOD WHEEL", rectPlay_.getX() + 10, rectPlay_.getY() + 392, 120, 16, juce::Justification::centredLeft);
+    g.drawText("PB",  rectPlay_.getX() + 8,  rectPlay_.getY() + 202, 56, 14, juce::Justification::centred);
+    g.drawText("MOD", rectPlay_.getX() + 64, rectPlay_.getY() + 202, 56, 14, juce::Justification::centred);
 }
 
 // ==============================================================================
@@ -654,7 +693,7 @@ GraintableSynthEditor::GraintableSynthEditor(GraintableSynthProcessor& proc)
     setWantsKeyboardFocus(true);
 
     constrainer_.setFixedAspectRatio(static_cast<double>(kBaseWidth) / static_cast<double>(kBaseHeight));
-    constrainer_.setSizeLimits(885, 534, 1770, 1068);
+    constrainer_.setSizeLimits(900, 555, 1800, 1110);
     setConstrainer(&constrainer_);
     setResizable(true, true);
     setSize(kBaseWidth, kBaseHeight);

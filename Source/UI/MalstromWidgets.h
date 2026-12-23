@@ -49,6 +49,35 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment_;
 };
 
+class NumericSpinnerDisplay final : public juce::Component,
+                                    public juce::SettableTooltipClient,
+                                    private juce::AudioProcessorValueTreeState::Listener
+{
+public:
+    NumericSpinnerDisplay(juce::AudioProcessorValueTreeState& apvts,
+                          const char* paramId,
+                          const juce::String& labelText,
+                          int minVal,
+                          int maxVal,
+                          const juce::String& tooltipText);
+    ~NumericSpinnerDisplay() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+
+private:
+    void parameterChanged(const juce::String& parameterID, float newValue) override;
+    void stepValue(int delta);
+
+    juce::AudioProcessorValueTreeState& apvts_;
+    juce::String paramId_;
+    juce::String labelText_;
+    int minVal_;
+    int maxVal_;
+    juce::TextButton upBtn_ { "^" };
+    juce::TextButton downBtn_ { "v" };
+};
+
 class GraintableDisplay final : public juce::Component,
                                 public juce::SettableTooltipClient,
                                 private juce::AudioProcessorValueTreeState::Listener
@@ -75,8 +104,8 @@ private:
     juce::String tableParamId_;
     juce::String indexParamId_;
 
-    juce::TextButton prevBtn_ { "<" };
-    juce::TextButton nextBtn_ { ">" };
+    juce::TextButton prevBtn_ { "^" };
+    juce::TextButton nextBtn_ { "v" };
     float liveGrainPos_ = -1.0f;
 };
 
@@ -100,8 +129,8 @@ private:
 
     juce::AudioProcessorValueTreeState& apvts_;
     juce::String curveParamId_;
-    juce::TextButton prevBtn_ { "<" };
-    juce::TextButton nextBtn_ { ">" };
+    juce::TextButton prevBtn_ { "^" };
+    juce::TextButton nextBtn_ { "v" };
 };
 
 class ModeSelectorLEDGroup final : public juce::Component,
@@ -189,11 +218,11 @@ private:
     bool getParamBool(const char* id) const;
 
     juce::AudioProcessorValueTreeState& apvts_;
-    juce::ToggleButton btnOscAToA_ { "A>A" };
-    juce::ToggleButton btnOscAToB_ { "A>B" };
-    juce::ToggleButton btnOscBToA_ { "B>A" };
-    juce::ToggleButton btnOscBToB_ { "B>B" };
-    juce::ToggleButton btnFltBToA_ { "FB>A" };
+    juce::ToggleButton btnOscAToA_ { "A > FA" };
+    juce::ToggleButton btnOscAToB_ { "A > FB" };
+    juce::ToggleButton btnFltBToA_ { "FB > FA" };
+    juce::ToggleButton btnOscBToA_ { "B > FA" };
+    juce::ToggleButton btnOscBToB_ { "B > FB" };
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attAToA_;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attAToB_;

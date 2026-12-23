@@ -1,0 +1,28 @@
+{
+  "format": "GraintableSynthPreset",
+  "version": 1,
+  "name": "Organ*4 Drawbar",
+  "category": "Keys / Synth",
+  "author": "Graintable Factory",
+  "parameters": {
+    "fltA_freq": 4200.0,
+    "fltA_mode": 0.0,
+    "fltA_on": 1.0,
+    "fltA_res": 0.180000007152557,
+    "master_spread": 0.579999983310699,
+    "modA_curve": 0.0,
+    "modA_index": 0.150000005960464,
+    "modA_on": 1.0,
+    "modA_pitch": 0.03999999910593,
+    "modA_rate": 0.479999989271164,
+    "oscA_index": 20.0,
+    "oscA_motion": 0.479999989271164,
+    "oscA_on": 1.0,
+    "oscA_table": 24.0,
+    "oscB_motion": 0.349999994039536,
+    "oscB_oct": 1.0,
+    "oscB_on": 1.0,
+    "oscB_table": 19.0,
+    "oscB_vol": 0.379999995231628
+  }
+}

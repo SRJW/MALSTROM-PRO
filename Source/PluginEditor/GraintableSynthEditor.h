@@ -17,8 +17,8 @@ class GraintableSynthEditor final : public juce::AudioProcessorEditor,
                                     private juce::Timer
 {
 public:
-    static constexpr int kBaseWidth = 1180;
-    static constexpr int kBaseHeight = 712;
+    static constexpr int kBaseWidth = 1200;
+    static constexpr int kBaseHeight = 740;
 
     explicit GraintableSynthEditor(GraintableSynthProcessor& processor);
     ~GraintableSynthEditor() override;
@@ -50,7 +50,8 @@ private:
         ui::PresetBar presetBar_;
 
         // Play & MIDI Left Column
-        std::unique_ptr<ui::LabeledKnob> kPoly_, kPorta_, kPBRange_;
+        std::unique_ptr<ui::NumericSpinnerDisplay> spinPoly_, spinPBRange_;
+        std::unique_ptr<ui::LabeledKnob> kPorta_;
         juce::ToggleButton btnLegato_ { "LEGATO" };
         std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attLegato_;
         ui::PitchModWheelControl pitchWheel_;
@@ -85,15 +86,15 @@ private:
         std::unique_ptr<ui::LabeledKnob> kModBRate_, kModBMotion_, kModBVol_, kModBFilter_, kModBModA_;
 
         // Shaper & Routing
-        juce::ToggleButton btnShaperOn_ { "SHAPER" };
+        juce::ToggleButton btnShaperOn_ { "ON" };
         std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attShaperOn_;
         ui::ModeSelectorLEDGroup shaperModeLED_;
         std::unique_ptr<ui::LabeledKnob> kShaperAmt_;
         ui::RoutingDiagramPanel routingPanel_;
 
         // Filter A, Filter Env, Filter B
-        juce::ToggleButton btnFltAOn_ { "FILTER A" }, btnFltAKbd_ { "KBD" }, btnFltAEnv_ { "ENV" };
-        juce::ToggleButton btnFltBOn_ { "FILTER B" }, btnFltBKbd_ { "KBD" }, btnFltBEnv_ { "ENV" };
+        juce::ToggleButton btnFltAOn_ { "ON" }, btnFltAKbd_ { "KBD" }, btnFltAEnv_ { "ENV" };
+        juce::ToggleButton btnFltBOn_ { "ON" }, btnFltBKbd_ { "KBD" }, btnFltBEnv_ { "ENV" };
         std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attFltAOn_, attFltAKbd_, attFltAEnv_;
         std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attFltBOn_, attFltBKbd_, attFltBEnv_;
         ui::ModeSelectorLEDGroup fltAModeLED_, fltBModeLED_;
@@ -114,7 +115,7 @@ private:
         juce::MidiKeyboardComponent keyboardComp_;
 
         // Stored panel bounds for clean framed painting
-        juce::Rectangle<int> rectPlay_, rectOscA_, rectOscB_, rectModA_, rectModB_;
+        juce::Rectangle<int> rectPlay_, rectVelBox_, rectMWBox_, rectOscA_, rectOscB_, rectModA_, rectModB_;
         juce::Rectangle<int> rectShaper_, rectRoute_, rectFltA_, rectFEnv_, rectFltB_, rectOut_, rectKeys_;
     };
 

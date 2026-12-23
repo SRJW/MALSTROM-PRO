@@ -1,0 +1,27 @@
+{
+  "format": "GraintableSynthPreset",
+  "version": 1,
+  "name": "Harp & Chime Pluck",
+  "category": "Pluck / Mallet",
+  "author": "Graintable Factory",
+  "parameters": {
+    "master_spread": 0.699999988079071,
+    "oscA_attack": 0.001000000047497,
+    "oscA_decay": 0.550000011920929,
+    "oscA_index": 0.0,
+    "oscA_motion": 0.720000028610229,
+    "oscA_on": 1.0,
+    "oscA_release": 0.419999986886978,
+    "oscA_sustain": 0.050000000745058,
+    "oscA_table": 28.0,
+    "oscB_attack": 0.001000000047497,
+    "oscB_decay": 0.419999986886978,
+    "oscB_motion": 0.649999976158142,
+    "oscB_oct": 1.0,
+    "oscB_on": 1.0,
+    "oscB_release": 0.349999994039536,
+    "oscB_sustain": 0.0,
+    "oscB_table": 27.0,
+    "oscB_vol": 0.419999986886978
+  }
+}

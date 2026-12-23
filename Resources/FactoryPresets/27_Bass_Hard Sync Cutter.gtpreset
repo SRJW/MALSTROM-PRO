@@ -1,0 +1,33 @@
+{
+  "format": "GraintableSynthPreset",
+  "version": 1,
+  "name": "Hard Sync Cutter",
+  "category": "Bass",
+  "author": "Graintable Factory",
+  "parameters": {
+    "fenv_amt": 0.600000023841858,
+    "fenv_decay": 0.219999998807907,
+    "fenv_sustain": 0.200000002980232,
+    "fltA_freq": 950.0,
+    "fltA_mode": 0.0,
+    "fltA_on": 1.0,
+    "fltA_res": 0.540000021457672,
+    "master_spread": 0.219999998807907,
+    "oscA_index": 24.0,
+    "oscA_motion": 0.680000007152557,
+    "oscA_on": 1.0,
+    "oscA_shift": 0.150000005960464,
+    "oscA_table": 22.0,
+    "oscB_motion": 0.25,
+    "oscB_oct": -1.0,
+    "oscB_on": 1.0,
+    "oscB_table": 21.0,
+    "oscB_vol": 0.720000028610229,
+    "route_oscAToA": 1.0,
+    "route_oscBToA": 1.0,
+    "route_oscBToB": 0.0,
+    "shaper_amt": 0.319999992847443,
+    "shaper_mode": 2.0,
+    "shaper_on": 1.0
+  }
+}

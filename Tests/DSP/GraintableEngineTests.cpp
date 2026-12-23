@@ -89,7 +89,10 @@ float computeSpectralBrightness(const std::vector<float>& buf)
 void testFactoryLibrary()
 {
     GraintableLibrary lib;
-    check(lib.size() == 16, "Factory library contains 16 original Graintables");
+    check(lib.size() >= 30, "Factory library contains 30+ original Graintables");
+    check(lib.findTableIndexById("analog_square_x4") >= 16, "Factory library includes Square*4 synth Graintable");
+    check(lib.findTableIndexById("analog_sawtooth_x4") >= 16, "Factory library includes Sawtooth*4 synth Graintable");
+    check(lib.findTableIndexById("digital_hard_sync") >= 16, "Factory library includes Hard Sync synth Graintable");
 
     bool categoriesSeen[8] {};
     bool allValid = true;
