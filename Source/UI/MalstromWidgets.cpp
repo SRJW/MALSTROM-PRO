@@ -21,6 +21,7 @@ LabeledKnob::LabeledKnob(juce::AudioProcessorValueTreeState& apvts,
     slider_.setSliderStyle(juce::Slider::RotaryVerticalDrag);
     slider_.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
     slider_.setPopupDisplayEnabled(true, true, nullptr);
+    slider_.setWantsKeyboardFocus(false);
     slider_.setTooltip(tooltipText);
     slider_.getProperties().set("bipolar", bipolar);
     addAndMakeVisible(slider_);
@@ -53,6 +54,7 @@ LabeledVerticalSlider::LabeledVerticalSlider(juce::AudioProcessorValueTreeState&
     slider_.setSliderStyle(juce::Slider::LinearVertical);
     slider_.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
     slider_.setPopupDisplayEnabled(true, true, nullptr);
+    slider_.setWantsKeyboardFocus(false);
     slider_.setTooltip(tooltipText);
     addAndMakeVisible(slider_);
 

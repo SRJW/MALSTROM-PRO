@@ -169,6 +169,7 @@ void GraintableSynthProcessor::prepareToPlay(double sampleRate, int /*samplesPer
 void GraintableSynthProcessor::releaseResources()
 {
     voiceManager_.reset();
+    keyboardState_.reset();
 }
 
 bool GraintableSynthProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
@@ -321,6 +322,8 @@ void GraintableSynthProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
     if (numSamples <= 0 || numChannels <= 0)
         return;
+
+    keyboardState_.processNextMidiBuffer(midiMessages, 0, numSamples, true);
 
     auto params = readParamsSnapshot();
     const auto baseTempo = queryHostTempoInfo();

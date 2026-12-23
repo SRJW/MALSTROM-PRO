@@ -46,7 +46,8 @@ GraintableSynthEditor::ContentRoot::ContentRoot(GraintableSynthProcessor& proc)
       shaperModeLED_(apvts_, params::shaperMode, getShaperModeNames(), "Shaper Waveshaping Mode"),
       routingPanel_(apvts_),
       fltAModeLED_(apvts_, params::fltAMode, getFilterModeNames(), "Filter A Mode"),
-      fltBModeLED_(apvts_, params::fltBMode, getFilterModeNames(), "Filter B Mode")
+      fltBModeLED_(apvts_, params::fltBMode, getFilterModeNames(), "Filter B Mode"),
+      keyboardComp_(proc.getKeyboardState(), juce::MidiKeyboardComponent::horizontalKeyboard)
 {
     addAndMakeVisible(presetBar_);
 
@@ -232,7 +233,47 @@ GraintableSynthEditor::ContentRoot::ContentRoot(GraintableSynthProcessor& proc)
     kMasterVol_    = makeKnob(params::masterVol, "VOL", "Master Output Volume");
     kMasterSpread_ = makeKnob(params::masterSpread, "SPREAD", "Stereo Spread between Channel A (L) and Channel B (R)");
 
+    // Interactive On-Screen & QWERTY Keyboard
+    for (auto* btn : { &octDownBtn_, &octUpBtn_ })
+    {
+        btn->setColour(juce::TextButton::buttonColourId, ui::Palette::panelDark);
+        btn->setColour(juce::TextButton::textColourOffId, ui::Palette::amberBright);
+        btn->setWantsKeyboardFocus(false);
+        addAndMakeVisible(btn);
+    }
+    octDownBtn_.setTooltip("Lower QWERTY keyboard octave (Z)");
+    octUpBtn_.setTooltip("Raise QWERTY keyboard octave (X)");
+    octDownBtn_.onClick = [this]() { shiftQwertyOctave(-1); };
+    octUpBtn_.onClick = [this]() { shiftQwertyOctave(+1); };
+
+    keyboardComp_.setColour(juce::MidiKeyboardComponent::whiteNoteColourId, ui::Palette::labelLight.darker(0.08f));
+    keyboardComp_.setColour(juce::MidiKeyboardComponent::blackNoteColourId, ui::Palette::rackChassis);
+    keyboardComp_.setColour(juce::MidiKeyboardComponent::keySeparatorLineColourId, ui::Palette::borderDark);
+    keyboardComp_.setColour(juce::MidiKeyboardComponent::mouseOverKeyOverlayColourId, ui::Palette::amberGlow.withAlpha(0.45f));
+    keyboardComp_.setColour(juce::MidiKeyboardComponent::keyDownOverlayColourId, ui::Palette::amberBright);
+    keyboardComp_.setColour(juce::MidiKeyboardComponent::textLabelColourId, ui::Palette::panelDark);
+    keyboardComp_.setAvailableRange(24, 108);
+    keyboardComp_.setKeyWidth(19.5f);
+    keyboardComp_.setLowestVisibleKey(48);
+    keyboardComp_.setKeyPressBaseOctave(qwertyOctave_);
+    addAndMakeVisible(keyboardComp_);
+
+    for (auto* b : { &btnLegato_, &btnOscAOn_, &btnOscBOn_, &btnModAOn_, &btnModASync_, &btnModAOneShot_,
+                     &btnModBOn_, &btnModBSync_, &btnModBOneShot_, &btnShaperOn_,
+                     &btnFltAOn_, &btnFltAKbd_, &btnFltAEnv_, &btnFltBOn_, &btnFltBKbd_, &btnFltBEnv_, &btnFEnvInv_ })
+    {
+        b->setWantsKeyboardFocus(false);
+    }
+
     setSize(kBaseWidth, kBaseHeight);
+}
+
+void GraintableSynthEditor::ContentRoot::shiftQwertyOctave(int delta)
+{
+    qwertyOctave_ = std::clamp(qwertyOctave_ + delta, 1, 7);
+    keyboardComp_.setKeyPressBaseOctave(qwertyOctave_);
+    keyboardComp_.setLowestVisibleKey(std::clamp((qwertyOctave_ - 1) * 12, 24, 84));
+    repaint();
 }
 
 void GraintableSynthEditor::ContentRoot::timerUpdate(const TelemetrySnapshot& snap)
@@ -488,7 +529,16 @@ void GraintableSynthEditor::ContentRoot::resized()
     auto area = getLocalBounds();
     presetBar_.setBounds(area.removeFromTop(36));
 
-    auto body = area.reduced(10, 8);
+    // Bottom interactive piano & PC keyboard strip
+    auto keysStrip = area.removeFromBottom(62).reduced(10, 4);
+    rectKeys_ = keysStrip;
+    auto octPanel = keysStrip.removeFromLeft(134).reduced(4, 4);
+    auto octBtns = octPanel.removeFromBottom(22);
+    octDownBtn_.setBounds(octBtns.removeFromLeft(octBtns.getWidth() / 2).reduced(1));
+    octUpBtn_.setBounds(octBtns.reduced(1));
+    keyboardComp_.setBounds(keysStrip.reduced(2, 3));
+
+    auto body = area.reduced(10, 6);
     auto playCol = body.removeFromLeft(202);
     layoutPlayColumn(playCol);
 
@@ -566,6 +616,15 @@ void GraintableSynthEditor::ContentRoot::paint(juce::Graphics& g)
     drawModulePanel(rectFEnv_, "FILTER ENV");
     drawModulePanel(rectFltB_);
     drawModulePanel(rectOut_, "OUTPUT");
+    drawModulePanel(rectKeys_);
+
+    // Keyboard octave & QWERTY hint readout
+    const auto octLcd = juce::Rectangle<int>(rectKeys_.getX() + 6, rectKeys_.getY() + 4, 124, 24);
+    g.setColour(ui::Palette::lcdBg);
+    g.fillRoundedRectangle(octLcd.toFloat(), 3.0f);
+    g.setColour(ui::Palette::amberBright);
+    g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
+    g.drawText("KEYS: A-K | OCT C" + juce::String(qwertyOctave_), octLcd.reduced(4, 0), juce::Justification::centred);
 
     // Inline labels for Index sliders & Play wheels
     g.setColour(ui::Palette::labelLight);
@@ -592,12 +651,19 @@ GraintableSynthEditor::GraintableSynthEditor(GraintableSynthProcessor& proc)
 {
     setLookAndFeel(&lookAndFeel_);
     addAndMakeVisible(contentRoot_);
+    setWantsKeyboardFocus(true);
 
     constrainer_.setFixedAspectRatio(static_cast<double>(kBaseWidth) / static_cast<double>(kBaseHeight));
-    constrainer_.setSizeLimits(885, 488, 1770, 975);
+    constrainer_.setSizeLimits(885, 534, 1770, 1068);
     setConstrainer(&constrainer_);
     setResizable(true, true);
     setSize(kBaseWidth, kBaseHeight);
+
+    juce::MessageManager::callAsync([safeThis = juce::Component::SafePointer<GraintableSynthEditor>(this)]()
+    {
+        if (safeThis != nullptr && safeThis->isShowing())
+            safeThis->contentRoot_.keyboardComp_.grabKeyboardFocus();
+    });
 
     startTimerHz(30);
 }
@@ -606,6 +672,22 @@ GraintableSynthEditor::~GraintableSynthEditor()
 {
     stopTimer();
     setLookAndFeel(nullptr);
+}
+
+bool GraintableSynthEditor::keyPressed(const juce::KeyPress& key)
+{
+    const auto ch = juce::CharacterFunctions::toLowerCase(key.getTextCharacter());
+    if (ch == 'z')
+    {
+        contentRoot_.shiftQwertyOctave(-1);
+        return true;
+    }
+    if (ch == 'x')
+    {
+        contentRoot_.shiftQwertyOctave(+1);
+        return true;
+    }
+    return contentRoot_.keyboardComp_.keyPressed(key);
 }
 
 void GraintableSynthEditor::timerCallback()

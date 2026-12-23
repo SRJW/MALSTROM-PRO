@@ -57,6 +57,7 @@ public:
     [[nodiscard]] juce::AudioProcessorValueTreeState& getAPVTS() noexcept { return apvts_; }
     [[nodiscard]] const dsp::VoiceManager& getVoiceManager() const noexcept { return voiceManager_; }
     [[nodiscard]] presets::PresetManager& getPresetManager() noexcept { return presetManager_; }
+    [[nodiscard]] juce::MidiKeyboardState& getKeyboardState() noexcept { return keyboardState_; }
 
     // Bidirectional UI Pitch Bend / Mod Wheel & lock-free telemetry
     void setPitchBendFromUI(float normMinus1to1) noexcept;
@@ -73,6 +74,7 @@ private:
     dsp::VoiceManager voiceManager_;
     juce::AudioProcessorValueTreeState apvts_;
     presets::PresetManager presetManager_;
+    juce::MidiKeyboardState keyboardState_;
 
     // Osc A
     std::atomic<float>* pOscAOn_ = nullptr;

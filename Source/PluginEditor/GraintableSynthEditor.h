@@ -5,6 +5,7 @@
 #include "UI/MalstromWidgets.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <memory>
@@ -17,13 +18,14 @@ class GraintableSynthEditor final : public juce::AudioProcessorEditor,
 {
 public:
     static constexpr int kBaseWidth = 1180;
-    static constexpr int kBaseHeight = 650;
+    static constexpr int kBaseHeight = 712;
 
     explicit GraintableSynthEditor(GraintableSynthProcessor& processor);
     ~GraintableSynthEditor() override;
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    bool keyPressed(const juce::KeyPress& key) override;
 
 private:
     class ContentRoot final : public juce::Component
@@ -39,6 +41,8 @@ private:
         void layoutModulatorSection(juce::Rectangle<int> bounds, bool isModB);
         void layoutPlayColumn(juce::Rectangle<int> bounds);
         void layoutBottomSection(juce::Rectangle<int> bounds);
+        void shiftQwertyOctave(int delta);
+        friend class GraintableSynthEditor;
 
         GraintableSynthProcessor& processor_;
         juce::AudioProcessorValueTreeState& apvts_;
@@ -103,9 +107,15 @@ private:
         // Output
         std::unique_ptr<ui::LabeledKnob> kMasterVol_, kMasterSpread_;
 
+        // Interactive On-Screen & QWERTY Keyboard strip
+        juce::TextButton octDownBtn_ { "OCT -" };
+        juce::TextButton octUpBtn_ { "OCT +" };
+        int qwertyOctave_ = 4; // C4 = Middle C (60)
+        juce::MidiKeyboardComponent keyboardComp_;
+
         // Stored panel bounds for clean framed painting
         juce::Rectangle<int> rectPlay_, rectOscA_, rectOscB_, rectModA_, rectModB_;
-        juce::Rectangle<int> rectShaper_, rectRoute_, rectFltA_, rectFEnv_, rectFltB_, rectOut_;
+        juce::Rectangle<int> rectShaper_, rectRoute_, rectFltA_, rectFEnv_, rectFltB_, rectOut_, rectKeys_;
     };
 
     void timerCallback() override;

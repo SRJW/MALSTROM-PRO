@@ -318,13 +318,28 @@ void testEditorInstantiationScalingAndPainting()
         check(painted, "Editor paints non-blank custom Malstrom-inspired interface");
 
         // Test DPI/resolution resizing
-        editor->setSize(885, 488);
+        editor->setSize(885, 534);
         editor->resized();
-        editor->setSize(1534, 845);
+        editor->setSize(1534, 926);
         editor->resized();
-        check(editor->getWidth() == 1534 && editor->getHeight() == 845,
+        check(editor->getWidth() == 1534 && editor->getHeight() == 926,
               "Editor scales cleanly across target resolutions");
     }
+
+    // Verify virtual/PC keyboard state triggers real audio through processBlock
+    proc.getKeyboardState().noteOn(1, 60, 0.9f);
+    juce::AudioBuffer<float> kbBuf(2, 256);
+    juce::MidiBuffer emptyMidi;
+    double kbEnergy = 0.0;
+    for (int b = 0; b < 6; ++b)
+    {
+        proc.processBlock(kbBuf, emptyMidi);
+        emptyMidi.clear();
+        for (int s = 0; s < 256; ++s)
+            kbEnergy += static_cast<double>(kbBuf.getSample(0, s)) * static_cast<double>(kbBuf.getSample(0, s));
+    }
+    proc.getKeyboardState().noteOff(1, 60, 0.0f);
+    check(kbEnergy > 0.01, "On-screen / PC QWERTY MidiKeyboardState produces audible audio");
 }
 
 void testCompiledVST3PluginLoad()
