@@ -1,8 +1,16 @@
 #pragma once
 
 #include "PluginProcessor/GraintableSynthProcessor.h"
+#include "UI/CustomComponents/CustomButton.h"
+#include "UI/CustomComponents/CustomDisplay.h"
+#include "UI/CustomComponents/CustomEnvelope.h"
+#include "UI/CustomComponents/CustomKnob.h"
+#include "UI/CustomComponents/CustomLED.h"
+#include "UI/CustomComponents/CustomPanel.h"
+#include "UI/CustomComponents/CustomSelector.h"
+#include "UI/CustomComponents/CustomSlider.h"
+#include "UI/GeometrySpec.h"
 #include "UI/MalstromLookAndFeel.h"
-#include "UI/MalstromWidgets.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -17,9 +25,9 @@ class GraintableSynthEditor final : public juce::AudioProcessorEditor,
                                     private juce::Timer
 {
 public:
-    static constexpr int kBaseWidth = 1188;
-    static constexpr int kBaseHeight = 440;
-    static constexpr int kExpandedHeight = 504;
+    static constexpr int kBaseWidth = ui::spec::kDesignWidth;
+    static constexpr int kBaseHeight = ui::spec::kDesignHeight;
+    static constexpr int kExpandedHeight = ui::spec::kExpandedHeight;
 
     explicit GraintableSynthEditor(GraintableSynthProcessor& processor);
     ~GraintableSynthEditor() override;
@@ -45,97 +53,105 @@ private:
 
     private:
         void rebuildBackgroundCache();
-        void layoutOscillatorSection(juce::Rectangle<int> bounds, bool isOscB);
-        void layoutModulatorSection(juce::Rectangle<int> bounds, bool isModB);
-        void layoutPlayColumn(juce::Rectangle<int> bounds);
-        void layoutProcessingAndOut(juce::Rectangle<int> bounds);
-        void layoutFilterEnv(juce::Rectangle<int> bounds);
         void shiftQwertyOctave(int delta);
+        void stepPreset(int delta);
+        void savePresetDialog();
+        void loadPresetDialog();
+        bool getParamBool(const char* id) const;
         friend class GraintableSynthEditor;
 
         GraintableSynthProcessor& processor_;
         juce::AudioProcessorValueTreeState& apvts_;
+        std::function<void(bool)> onToggleKeyboard_;
         bool keyboardVisible_ = false;
+        std::unique_ptr<juce::FileChooser> fileChooser_;
 
-        ui::PresetBar presetBar_;
+        // Header controls (exact 1400x520 Malström header)
+        ui::CustomDisplay dispPreset_;
+        ui::CustomButton btnPresetUp_   { ui::CustomButton::Style::ArrowUp, "", "Previous Preset" };
+        ui::CustomButton btnPresetDown_ { ui::CustomButton::Style::ArrowDown, "", "Next Preset" };
+        ui::CustomButton btnPresetLoad_ { ui::CustomButton::Style::IconFolder, "", "Load .gtpreset file" };
+        ui::CustomButton btnPresetSave_ { ui::CustomButton::Style::IconSave, "", "Save .gtpreset file" };
 
-        // Play & MIDI Left Column
-        std::unique_ptr<ui::NumericSpinnerDisplay> spinPoly_, spinPBRange_;
-        std::unique_ptr<ui::LabeledKnob> kPorta_;
-        juce::ToggleButton btnLegato_ { "legato" };
-        std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attLegato_;
-        ui::PitchModWheelControl pitchWheel_;
-        ui::PitchModWheelControl modWheel_;
+        // Discreet collapsible keyboard button on right rack ear (keeps faceplate 100% pure reference)
+        ui::CustomButton btnKeysToggle_ { ui::CustomButton::Style::SmallTopCapsule, "keys", "Show / Hide Piano Drawer (F1)" };
+
+        // Left Play / Velocity / Mod Wheel
+        std::unique_ptr<ui::CustomDisplay> dispPoly_, dispPBRange_;
+        std::unique_ptr<ui::CustomKnob> kPorta_;
+        ui::CustomSlider wheelPB_  { ui::CustomSlider::Style::PitchBendWheel, "", "Pitch Bend Wheel (springs to center)" };
+        ui::CustomSlider wheelMod_ { ui::CustomSlider::Style::ModWheel, "", "Modulation Wheel (CC1)" };
+        ui::CustomButton btnLegato_ { ui::CustomButton::Style::SideCapsule, "legato", "Legato glide mode" };
+        ui::CustomLED ledNoteOn_ { ui::CustomLED::Style::RoundIndicator, "note on" };
         std::uint32_t lastMidiSeen_ = 0;
         float noteOnGlow_ = 0.0f;
-        float peakLeft_ = 0.0f;
-        float peakRight_ = 0.0f;
 
-        std::unique_ptr<ui::LabeledKnob> kVelLvlA_, kVelLvlB_, kVelFEnv_, kVelAtk_, kVelShift_, kVelMod_;
-        ui::ThreeWayABSwitch swVelTarget_;
-
-        std::unique_ptr<ui::LabeledKnob> kMWIndex_, kMWShift_, kMWFilter_, kMWMod_;
-        ui::ThreeWayABSwitch swMWTarget_;
-
-        // Osc A & Osc B
-        juce::ToggleButton btnOscAOn_ { "" }, btnOscBOn_ { "" };
-        std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attOscAOn_, attOscBOn_;
-        ui::GraintableDisplay dispOscA_, dispOscB_;
-        juce::Slider slIndexA_, slIndexB_;
-        std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attIndexA_, attIndexB_;
-        std::unique_ptr<ui::LabeledKnob> kMotionA_, kShiftA_, kOctA_, kSemiA_, kCentA_;
-        std::unique_ptr<ui::LabeledKnob> kMotionB_, kShiftB_, kOctB_, kSemiB_, kCentB_;
-        std::unique_ptr<ui::LabeledVerticalSlider> slAtkA_, slDecA_, slSusA_, slRelA_, slVolA_;
-        std::unique_ptr<ui::LabeledVerticalSlider> slAtkB_, slDecB_, slSusB_, slRelB_, slVolB_;
+        std::unique_ptr<ui::CustomKnob> kVelLvlA_, kVelLvlB_, kVelFEnv_, kVelAtk_, kVelShift_, kVelMod_;
+        ui::CustomSelector selVelTarget_;
+        std::unique_ptr<ui::CustomKnob> kMWIndex_, kMWShift_, kMWFilter_, kMWMod_;
+        ui::CustomSelector selMWTarget_;
 
         // Mod A & Mod B
-        juce::ToggleButton btnModAOn_ { "" }, btnModBOn_ { "" };
-        juce::ToggleButton btnModAOneShot_ { "1-shot" }, btnModASync_ { "sync" };
-        juce::ToggleButton btnModBOneShot_ { "1-shot" }, btnModBSync_ { "sync" };
-        std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attModAOn_, attModASync_, attModAOneShot_;
-        std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attModBOn_, attModBSync_, attModBOneShot_;
-        ui::ModCurveDisplay dispModA_, dispModB_;
-        ui::ThreeWayABSwitch swModATarget_, swModBTarget_;
-        std::unique_ptr<ui::LabeledKnob> kModARate_, kModAPitch_, kModAIndex_, kModAShift_;
-        std::unique_ptr<ui::LabeledKnob> kModBRate_, kModBMotion_, kModBVol_, kModBFilter_, kModBModA_;
+        ui::CustomButton btnModAOn_ { ui::CustomButton::Style::PowerSquare, "", "Enable/Disable Mod A" };
+        ui::CustomButton btnModBOn_ { ui::CustomButton::Style::PowerSquare, "", "Enable/Disable Mod B" };
+        ui::CustomDisplay dispModA_, dispModB_;
+        ui::CustomButton btnModA1Shot_ { ui::CustomButton::Style::SmallTopCapsule, "1-shot", "Mod A One Shot" };
+        ui::CustomButton btnModASync_  { ui::CustomButton::Style::SmallTopCapsule, "sync",   "Mod A Tempo Sync" };
+        ui::CustomButton btnModB1Shot_ { ui::CustomButton::Style::SmallTopCapsule, "1-shot", "Mod B One Shot" };
+        ui::CustomButton btnModBSync_  { ui::CustomButton::Style::SmallTopCapsule, "sync",   "Mod B Tempo Sync" };
+        ui::CustomSelector selModATarget_, selModBTarget_;
+        std::unique_ptr<ui::CustomKnob> kModARate_, kModAPitch_, kModAIndex_, kModAShift_;
+        std::unique_ptr<ui::CustomKnob> kModBRate_, kModBMotion_, kModBVol_, kModBFilter_, kModBModA_;
 
-        // Shaper & Routing
-        juce::ToggleButton btnShaperOn_ { "" };
-        std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attShaperOn_;
-        ui::ModeSelectorLEDGroup shaperModeLED_;
-        std::unique_ptr<ui::LabeledKnob> kShaperAmt_;
-        ui::RoutingDiagramPanel routingPanel_;
-        ui::FilterBridgeBar filterBridge_;
+        // Filter Env (Top Right, taller)
+        ui::CustomEnvelope envFilterEnv_;
+        ui::CustomButton btnFEnvInv_ { ui::CustomButton::Style::SmallTopCapsule, "inv", "Invert Filter Envelope" };
+        std::unique_ptr<ui::CustomKnob> kFEnvAmt_;
 
-        // Filter A, Filter Env, Filter B
-        juce::ToggleButton btnFltAOn_ { "" }, btnFltAEnv_ { "env" }, btnFltAKbd_ { "kbd" };
-        juce::ToggleButton btnFltBOn_ { "" }, btnFltBEnv_ { "env" }, btnFltBKbd_ { "kbd" };
-        std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attFltAOn_, attFltAKbd_, attFltAEnv_;
-        std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attFltBOn_, attFltBKbd_, attFltBEnv_;
-        ui::ModeSelectorLEDGroup fltAModeLED_, fltBModeLED_;
-        std::unique_ptr<ui::LabeledKnob> kFltAFreq_, kFltARes_, kFltBFreq_, kFltBRes_;
+        // Osc A & Osc B
+        ui::CustomButton btnOscAOn_ { ui::CustomButton::Style::PowerSquare, "", "Enable/Disable Osc A" };
+        ui::CustomButton btnOscBOn_ { ui::CustomButton::Style::PowerSquare, "", "Enable/Disable Osc B" };
+        ui::CustomDisplay dispOscA_, dispOscB_;
+        std::unique_ptr<ui::CustomKnob> kMotionA_, kShiftA_, kOctA_, kSemiA_, kCentA_;
+        std::unique_ptr<ui::CustomKnob> kMotionB_, kShiftB_, kOctB_, kSemiB_, kCentB_;
+        ui::CustomSlider slIndexA_ { ui::CustomSlider::Style::HorizontalIndex, "index", "Osc A Index (0-127)" };
+        ui::CustomSlider slIndexB_ { ui::CustomSlider::Style::HorizontalIndex, "index", "Osc B Index (0-127)" };
+        ui::CustomEnvelope envOscA_, envOscB_;
+        ui::CustomSlider slVolA_ { ui::CustomSlider::Style::VerticalFader, "vol", "Osc A Output Level", false };
+        ui::CustomSlider slVolB_ { ui::CustomSlider::Style::VerticalFader, "vol", "Osc B Output Level", false };
 
-        std::unique_ptr<ui::LabeledVerticalSlider> slFEnvAtk_, slFEnvDec_, slFEnvSus_, slFEnvRel_;
-        juce::ToggleButton btnFEnvInv_ { "inv" };
-        std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attFEnvInv_;
-        std::unique_ptr<ui::LabeledKnob> kFEnvAmt_;
+        // Routing & Shaper & Filters
+        ui::CustomButton btnRouteAToA_  { ui::CustomButton::Style::RouteSquare, "", "Route Osc A -> Shaper / Filter A" };
+        ui::CustomButton btnRouteAToB_  { ui::CustomButton::Style::RouteSquare, "", "Route Osc A -> Filter B" };
+        ui::CustomButton btnRouteBToB_  { ui::CustomButton::Style::RouteSquare, "", "Route Osc B -> Filter B" };
+        ui::CustomButton btnRouteFBToA_ { ui::CustomButton::Style::RouteSquare, "", "Route Filter B -> Shaper / Filter A" };
+
+        ui::CustomButton btnShaperOn_ { ui::CustomButton::Style::PowerSquare, "", "Enable/Disable Shaper" };
+        ui::CustomSelector selShaperMode_;
+        std::unique_ptr<ui::CustomKnob> kShaperAmt_;
+
+        ui::CustomButton btnFltAOn_  { ui::CustomButton::Style::PowerSquare, "", "Enable/Disable Filter A" };
+        ui::CustomButton btnFltAEnv_ { ui::CustomButton::Style::SmallTopCapsule, "env", "Filter A Envelope" };
+        ui::CustomButton btnFltAKbd_ { ui::CustomButton::Style::SmallTopCapsule, "kbd", "Filter A Keyboard Tracking" };
+        ui::CustomSelector selFltAMode_;
+        std::unique_ptr<ui::CustomKnob> kFltARes_, kFltAFreq_;
+
+        ui::CustomButton btnFltBOn_  { ui::CustomButton::Style::PowerSquare, "", "Enable/Disable Filter B" };
+        ui::CustomButton btnFltBEnv_ { ui::CustomButton::Style::SmallTopCapsule, "env", "Filter B Envelope" };
+        ui::CustomButton btnFltBKbd_ { ui::CustomButton::Style::SmallTopCapsule, "kbd", "Filter B Keyboard Tracking" };
+        ui::CustomSelector selFltBMode_;
+        std::unique_ptr<ui::CustomKnob> kFltBRes_, kFltBFreq_;
 
         // Output
-        std::unique_ptr<ui::LabeledKnob> kMasterSpread_, kMasterVol_;
+        ui::CustomLED ledMeter_ { ui::CustomLED::Style::StereoMeter };
+        std::unique_ptr<ui::CustomKnob> kMasterSpread_, kMasterVol_;
 
-        // Collapsible Interactive On-Screen & QWERTY Keyboard strip
+        // Optional collapsible keyboard drawer (hidden in 1400x520 base view)
         juce::TextButton octDownBtn_ { "OCT -" };
         juce::TextButton octUpBtn_ { "OCT +" };
         int qwertyOctave_ = 4;
         juce::MidiKeyboardComponent keyboardComp_;
-
-        // Stored panel & green-well bounds for cached textured rack painting
-        juce::Rectangle<int> rectPlay_, rectPlayLeft_, rectVelBox_, rectMWBox_, rectVelPocket1_, rectMWPocket1_;
-        juce::Rectangle<int> rectOscA_, rectOscB_, rectModA_, rectModB_;
-        juce::Rectangle<int> rectOscAWells_, rectOscBWells_, rectModAWells_, rectModBWells_, rectFEnvWell_;
-        juce::Rectangle<int> rectShaper_, rectPipe_, rectRoute_, rectBridge_, rectFltA_, rectFEnv_, rectFltB_, rectOut_, rectMeter_, rectKeys_;
-        juce::Point<float> fltAResC_, fltAFreqC_, fltBResC_, fltBFreqC_;
-        float fltAResR_ = 12.0f, fltAFreqR_ = 17.0f, fltBResR_ = 12.0f, fltBFreqR_ = 17.0f;
+        juce::Rectangle<int> rectKeys_;
 
         juce::Image bgCache_;
         bool bgDirty_ = true;

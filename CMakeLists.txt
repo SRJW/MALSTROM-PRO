@@ -89,6 +89,14 @@ if(GRAINTABLE_BUILD_PLUGIN)
         Source/Presets/PresetManager.cpp
         Source/UI/MalstromLookAndFeel.cpp
         Source/UI/MalstromWidgets.cpp
+        Source/UI/CustomComponents/CustomPanel.cpp
+        Source/UI/CustomComponents/CustomKnob.cpp
+        Source/UI/CustomComponents/CustomSlider.cpp
+        Source/UI/CustomComponents/CustomDisplay.cpp
+        Source/UI/CustomComponents/CustomButton.cpp
+        Source/UI/CustomComponents/CustomLED.cpp
+        Source/UI/CustomComponents/CustomEnvelope.cpp
+        Source/UI/CustomComponents/CustomSelector.cpp
         Source/PluginEditor/GraintableSynthEditor.cpp
         Source/PluginProcessor/GraintableSynthProcessor.cpp
     )
@@ -138,6 +146,14 @@ if(GRAINTABLE_BUILD_TESTS)
             Source/Presets/PresetManager.cpp
             Source/UI/MalstromLookAndFeel.cpp
             Source/UI/MalstromWidgets.cpp
+            Source/UI/CustomComponents/CustomPanel.cpp
+            Source/UI/CustomComponents/CustomKnob.cpp
+            Source/UI/CustomComponents/CustomSlider.cpp
+            Source/UI/CustomComponents/CustomDisplay.cpp
+            Source/UI/CustomComponents/CustomButton.cpp
+            Source/UI/CustomComponents/CustomLED.cpp
+            Source/UI/CustomComponents/CustomEnvelope.cpp
+            Source/UI/CustomComponents/CustomSelector.cpp
             Source/PluginEditor/GraintableSynthEditor.cpp
             Source/PluginProcessor/GraintableSynthProcessor.cpp
         )

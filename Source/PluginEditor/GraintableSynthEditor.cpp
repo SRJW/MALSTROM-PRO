@@ -28,6 +28,11 @@ juce::StringArray getShaperModeNames()
         arr.add(juce::String(dsp::WaveShaper::getModeName(static_cast<dsp::ShaperMode>(i))).toLowerCase());
     return arr;
 }
+
+ui::NormRect shiftY(ui::NormRect r, float dyPx) noexcept
+{
+    return { r.nx, r.ny + dyPx / static_cast<float>(ui::spec::kDesignHeight), r.nw, r.nh };
+}
 } // namespace
 
 // ==============================================================================
@@ -37,136 +42,98 @@ GraintableSynthEditor::ContentRoot::ContentRoot(GraintableSynthProcessor& proc,
                                                 std::function<void(bool)> onToggleKeyboard)
     : processor_(proc),
       apvts_(proc.getAPVTS()),
-      presetBar_(proc, std::move(onToggleKeyboard)),
-      pitchWheel_(true, [&proc](float v) { proc.setPitchBendFromUI(v); }),
-      modWheel_(false, [&proc](float v) { proc.setModWheelFromUI(v); }),
-      swVelTarget_(apvts_, params::velTarget, "Velocity target for Atk, Shift and Mod (A, Both, or B)"),
-      swMWTarget_(apvts_, params::mwTarget, "Mod Wheel target (A, Both, or B)"),
+      onToggleKeyboard_(std::move(onToggleKeyboard)),
+      dispPreset_(proc),
+      selVelTarget_(apvts_, params::velTarget, "Velocity target (A, Both, or B)"),
+      selMWTarget_(apvts_, params::mwTarget, "Mod Wheel target (A, Both, or B)"),
+      dispModA_(ui::CustomDisplay::Style::ModCurveCRT, apvts_, params::modACurve, "", 0, 0, "Mod A Curve (24 Malstrom shapes)"),
+      dispModB_(ui::CustomDisplay::Style::ModCurveCRT, apvts_, params::modBCurve, "", 0, 0, "Mod B Curve (24 Malstrom shapes)"),
+      selModATarget_(apvts_, params::modATarget, "Mod A target (A, Both, or B)"),
+      selModBTarget_(apvts_, params::modBTarget, "Mod B target (A, Both, or B)"),
+      envFilterEnv_(apvts_, params::fenvAttack, params::fenvDecay, params::fenvSustain, params::fenvRelease, "Filter Env"),
       dispOscA_(apvts_, proc.getVoiceManager().getLibrary(), params::oscATable, params::oscAIndex),
       dispOscB_(apvts_, proc.getVoiceManager().getLibrary(), params::oscBTable, params::oscBIndex),
-      dispModA_(apvts_, params::modACurve),
-      dispModB_(apvts_, params::modBCurve),
-      swModATarget_(apvts_, params::modATarget, "Mod A destination target (A, Both, or B)"),
-      swModBTarget_(apvts_, params::modBTarget, "Mod B destination target (A, Both, or B)"),
-      shaperModeLED_(apvts_, params::shaperMode, getShaperModeNames(), "Shaper Waveshaping Mode"),
-      routingPanel_(apvts_),
-      filterBridge_(apvts_),
-      fltAModeLED_(apvts_, params::fltAMode, getFilterModeNames(), "Filter A Mode"),
-      fltBModeLED_(apvts_, params::fltBMode, getFilterModeNames(), "Filter B Mode"),
+      envOscA_(apvts_, params::oscAAttack, params::oscADecay, params::oscASustain, params::oscARelease, "Osc A"),
+      envOscB_(apvts_, params::oscBAttack, params::oscBDecay, params::oscBSustain, params::oscBRelease, "Osc B"),
+      selShaperMode_(apvts_, params::shaperMode, getShaperModeNames(), "Shaper Waveshaping Mode"),
+      selFltAMode_(apvts_, params::fltAMode, getFilterModeNames(), "Filter A Mode"),
+      selFltBMode_(apvts_, params::fltBMode, getFilterModeNames(), "Filter B Mode"),
       keyboardComp_(proc.getKeyboardState(), juce::MidiKeyboardComponent::horizontalKeyboard)
 {
-    addAndMakeVisible(presetBar_);
-
     auto makeKnob = [this](const char* id, const juce::String& lbl, const juce::String& tip,
-                           bool bipolar = false, int colorTag = 0)
+                           bool bipolar, ui::KnobColor col, float dialPx)
     {
-        auto k = std::make_unique<ui::LabeledKnob>(apvts_, id, lbl, tip, bipolar, colorTag);
+        auto k = std::make_unique<ui::CustomKnob>(apvts_, id, lbl, tip, bipolar, col, dialPx);
         addAndMakeVisible(*k);
         return k;
     };
 
-    auto makeVSlider = [this](const char* id, const juce::String& lbl, const juce::String& tip, bool inGreenWell = false)
+    // Header
+    addAndMakeVisible(dispPreset_);
+    btnPresetUp_.setOnClick([this]() { stepPreset(-1); });
+    btnPresetDown_.setOnClick([this]() { stepPreset(+1); });
+    btnPresetLoad_.setOnClick([this]() { loadPresetDialog(); });
+    btnPresetSave_.setOnClick([this]() { savePresetDialog(); });
+    for (auto* b : { &btnPresetUp_, &btnPresetDown_, &btnPresetLoad_, &btnPresetSave_ })
+        addAndMakeVisible(*b);
+
+    btnKeysToggle_.setOnClick([this]()
     {
-        auto s = std::make_unique<ui::LabeledVerticalSlider>(apvts_, id, lbl, tip, inGreenWell);
-        addAndMakeVisible(*s);
-        return s;
-    };
+        if (onToggleKeyboard_)
+            onToggleKeyboard_(!keyboardVisible_);
+    });
+    addAndMakeVisible(btnKeysToggle_);
 
-    // Play & MIDI Left Column
-    spinPoly_ = std::make_unique<ui::NumericSpinnerDisplay>(
-        apvts_, params::playPolyphony, "polyphony", 1, 16, "Maximum Polyphony (1-16 voices)");
-    addAndMakeVisible(*spinPoly_);
-    kPorta_ = makeKnob(params::playPorta, "portamento", "Portamento pitch glide time", false, 0);
-    spinPBRange_ = std::make_unique<ui::NumericSpinnerDisplay>(
-        apvts_, params::playPBRange, "range", 0, 24, "Pitch Bend Range in semitones (0-24)");
-    addAndMakeVisible(*spinPBRange_);
+    // Play / Velocity / Mod Wheel
+    dispPoly_ = std::make_unique<ui::CustomDisplay>(
+        ui::CustomDisplay::Style::NumericSpinner, apvts_, params::playPolyphony, "polyphony", 1, 16, "Maximum Polyphony (1-16)");
+    dispPBRange_ = std::make_unique<ui::CustomDisplay>(
+        ui::CustomDisplay::Style::NumericSpinner, apvts_, params::playPBRange, "range", 0, 24, "Pitch Bend Range (0-24 st)");
+    addAndMakeVisible(*dispPoly_);
+    addAndMakeVisible(*dispPBRange_);
 
-    btnLegato_.getProperties().set("hardwareSide", true);
-    btnLegato_.setTooltip("Legato: monophonic glide on overlapping notes, polyphonic on separated notes");
+    kPorta_ = makeKnob(params::playPorta, "portamento", "Portamento pitch glide", false, ui::KnobColor::Cream, 26.0f);
+    wheelPB_.setWheelCallback([&proc](float v) { proc.setPitchBendFromUI(v); });
+    wheelMod_.setWheelCallback([&proc](float v) { proc.setModWheelFromUI(v); });
+    addAndMakeVisible(wheelPB_);
+    addAndMakeVisible(wheelMod_);
+
+    btnLegato_.bindToggle(apvts_, params::playLegato);
     addAndMakeVisible(btnLegato_);
-    attLegato_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, params::playLegato, btnLegato_);
+    addAndMakeVisible(ledNoteOn_);
 
-    addAndMakeVisible(pitchWheel_);
-    addAndMakeVisible(modWheel_);
+    kVelLvlA_  = makeKnob(params::velLvlA, "lvl:A", "Velocity to Osc A Level", true, ui::KnobColor::Cream, 24.0f);
+    kVelLvlB_  = makeKnob(params::velLvlB, "lvl:B", "Velocity to Osc B Level", true, ui::KnobColor::Cream, 24.0f);
+    kVelFEnv_  = makeKnob(params::velFEnv, "f.env", "Velocity to Filter Envelope", true, ui::KnobColor::Cream, 24.0f);
+    kVelAtk_   = makeKnob(params::velAtk, "atk", "Velocity to Attack", true, ui::KnobColor::Cream, 24.0f);
+    kVelShift_ = makeKnob(params::velShift, "shift", "Velocity to Shift", true, ui::KnobColor::Cream, 24.0f);
+    kVelMod_   = makeKnob(params::velMod, "mod", "Velocity to Modulator", true, ui::KnobColor::Cream, 24.0f);
+    addAndMakeVisible(selVelTarget_);
 
-    kVelLvlA_  = makeKnob(params::velLvlA, "lvl:A", "Velocity to Osc A Level", true, 0);
-    kVelLvlB_  = makeKnob(params::velLvlB, "lvl:B", "Velocity to Osc B Level", true, 0);
-    kVelFEnv_  = makeKnob(params::velFEnv, "f.env", "Velocity to Filter Envelope Amount", true, 0);
-    kVelAtk_   = makeKnob(params::velAtk, "atk", "Velocity to Amp Envelope Attack", true, 0);
-    kVelShift_ = makeKnob(params::velShift, "shift", "Velocity to Graintable Shift", true, 0);
-    kVelMod_   = makeKnob(params::velMod, "mod", "Velocity to Modulator Amounts", true, 0);
-    addAndMakeVisible(swVelTarget_);
+    kMWIndex_  = makeKnob(params::mwIndex, "index", "Mod Wheel to Index", true, ui::KnobColor::Cream, 24.0f);
+    kMWShift_  = makeKnob(params::mwShift, "shift", "Mod Wheel to Shift", true, ui::KnobColor::Cream, 24.0f);
+    kMWFilter_ = makeKnob(params::mwFilter, "filter", "Mod Wheel to Filter", true, ui::KnobColor::Cream, 24.0f);
+    kMWMod_    = makeKnob(params::mwMod, "mod", "Mod Wheel to Modulator", true, ui::KnobColor::Cream, 24.0f);
+    addAndMakeVisible(selMWTarget_);
 
-    kMWIndex_  = makeKnob(params::mwIndex, "index", "Mod Wheel to Graintable Index", true, 0);
-    kMWShift_  = makeKnob(params::mwShift, "shift", "Mod Wheel to Graintable Shift", true, 0);
-    kMWFilter_ = makeKnob(params::mwFilter, "filter", "Mod Wheel to Filter Cutoff Frequency", true, 0);
-    kMWMod_    = makeKnob(params::mwMod, "mod", "Mod Wheel to Modulator Amounts", true, 0);
-    addAndMakeVisible(swMWTarget_);
+    // Mod A & Mod B
+    btnModAOn_.bindToggle(apvts_, params::modAOn);
+    btnModA1Shot_.bindToggle(apvts_, params::modAOneShot);
+    btnModASync_.bindToggle(apvts_, params::modASync);
+    btnModBOn_.bindToggle(apvts_, params::modBOn);
+    btnModB1Shot_.bindToggle(apvts_, params::modBOneShot);
+    btnModBSync_.bindToggle(apvts_, params::modBSync);
+    for (juce::Component* c : { static_cast<juce::Component*>(&btnModAOn_), static_cast<juce::Component*>(&dispModA_),
+                                static_cast<juce::Component*>(&btnModA1Shot_), static_cast<juce::Component*>(&btnModASync_),
+                                static_cast<juce::Component*>(&selModATarget_), static_cast<juce::Component*>(&btnModBOn_),
+                                static_cast<juce::Component*>(&dispModB_), static_cast<juce::Component*>(&btnModB1Shot_),
+                                static_cast<juce::Component*>(&btnModBSync_), static_cast<juce::Component*>(&selModBTarget_) })
+        addAndMakeVisible(*c);
 
-    // Osc A
-    btnOscAOn_.setTooltip("Enable/Disable Oscillator A");
-    addAndMakeVisible(btnOscAOn_);
-    attOscAOn_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, params::oscAOn, btnOscAOn_);
-    addAndMakeVisible(dispOscA_);
-    slIndexA_.setSliderStyle(juce::Slider::LinearHorizontal);
-    slIndexA_.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
-    slIndexA_.setPopupDisplayEnabled(true, true, nullptr);
-    slIndexA_.setWantsKeyboardFocus(false);
-    slIndexA_.setTooltip("Osc A Index (0-127): initial grain position mapped across full Graintable");
-    addAndMakeVisible(slIndexA_);
-    attIndexA_ = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts_, params::oscAIndex, slIndexA_);
-
-    kMotionA_ = makeKnob(params::oscAMotion, "motion", "Osc A Motion: table traversal speed (leftmost = static)", false, 1);
-    kShiftA_  = makeKnob(params::oscAShift, "shift", "Osc A Shift: formant/harmonic timbre resampling", true, 3);
-    kOctA_    = makeKnob(params::oscAOct, "octave", "Osc A Octave (-4 to +4)", true, 0);
-    kSemiA_   = makeKnob(params::oscASemi, "semi", "Osc A Semitones (0 to +12)", false, 0);
-    kCentA_   = makeKnob(params::oscACent, "cent", "Osc A Fine Tune (-50 to +50 cents)", true, 0);
-    slAtkA_   = makeVSlider(params::oscAAttack, "A", "Osc A Amp Attack", true);
-    slDecA_   = makeVSlider(params::oscADecay, "D", "Osc A Amp Decay", true);
-    slSusA_   = makeVSlider(params::oscASustain, "S", "Osc A Amp Sustain", true);
-    slRelA_   = makeVSlider(params::oscARelease, "R", "Osc A Amp Release", true);
-    slVolA_   = makeVSlider(params::oscAVol, "vol", "Osc A Output Level", false);
-
-    // Osc B
-    btnOscBOn_.setTooltip("Enable/Disable Oscillator B");
-    addAndMakeVisible(btnOscBOn_);
-    attOscBOn_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, params::oscBOn, btnOscBOn_);
-    addAndMakeVisible(dispOscB_);
-    slIndexB_.setSliderStyle(juce::Slider::LinearHorizontal);
-    slIndexB_.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
-    slIndexB_.setPopupDisplayEnabled(true, true, nullptr);
-    slIndexB_.setWantsKeyboardFocus(false);
-    slIndexB_.setTooltip("Osc B Index (0-127): initial grain position mapped across full Graintable");
-    addAndMakeVisible(slIndexB_);
-    attIndexB_ = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts_, params::oscBIndex, slIndexB_);
-
-    kMotionB_ = makeKnob(params::oscBMotion, "motion", "Osc B Motion: table traversal speed (leftmost = static)", false, 1);
-    kShiftB_  = makeKnob(params::oscBShift, "shift", "Osc B Shift: formant/harmonic timbre resampling", true, 3);
-    kOctB_    = makeKnob(params::oscBOct, "octave", "Osc B Octave (-4 to +4)", true, 0);
-    kSemiB_   = makeKnob(params::oscBSemi, "semi", "Osc B Semitones (0 to +12)", false, 0);
-    kCentB_   = makeKnob(params::oscBCent, "cent", "Osc B Fine Tune (-50 to +50 cents)", true, 0);
-    slAtkB_   = makeVSlider(params::oscBAttack, "A", "Osc B Amp Attack", true);
-    slDecB_   = makeVSlider(params::oscBDecay, "D", "Osc B Amp Decay", true);
-    slSusB_   = makeVSlider(params::oscBSustain, "S", "Osc B Amp Sustain", true);
-    slRelB_   = makeVSlider(params::oscBRelease, "R", "Osc B Amp Release", true);
-    slVolB_   = makeVSlider(params::oscBVol, "vol", "Osc B Output Level", false);
-
-    // Mod A
-    btnModAOn_.setTooltip("Enable/Disable Modulator A");
-    btnModAOneShot_.setTooltip("One Shot: Mod A plays once per note like an envelope");
-    btnModASync_.setTooltip("Synchronize Mod A to host DAW tempo (16 divisions)");
-    for (auto* b : { &btnModAOn_, &btnModAOneShot_, &btnModASync_ })
-        addAndMakeVisible(b);
-    attModAOn_      = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, params::modAOn, btnModAOn_);
-    attModASync_    = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, params::modASync, btnModASync_);
-    attModAOneShot_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, params::modAOneShot, btnModAOneShot_);
-    addAndMakeVisible(dispModA_);
-    addAndMakeVisible(swModATarget_);
-
-    kModARate_  = makeKnob(params::modARate, "rate", "Mod A Rate (Hz free, or beat division when Sync is on)", false, 1);
-    kModAPitch_ = makeKnob(params::modAPitch, "pitch", "Mod A -> Oscillator Pitch (bipolar)", true, 3);
-    kModAIndex_ = makeKnob(params::modAIndex, "index", "Mod A -> Graintable Index (bipolar)", true, 3);
-    kModAShift_ = makeKnob(params::modAShift, "shift", "Mod A -> Graintable Shift (bipolar)", true, 3);
+    kModARate_  = makeKnob(params::modARate, "rate", "Mod A Rate", false, ui::KnobColor::Yellow, 29.0f);
+    kModAPitch_ = makeKnob(params::modAPitch, "pitch", "Mod A -> Pitch", true, ui::KnobColor::Teal, 24.0f);
+    kModAIndex_ = makeKnob(params::modAIndex, "index", "Mod A -> Index", true, ui::KnobColor::Teal, 24.0f);
+    kModAShift_ = makeKnob(params::modAShift, "shift", "Mod A -> Shift", true, ui::KnobColor::Teal, 24.0f);
 
     kModARate_->getSlider().textFromValueFunction = [this](double v)
     {
@@ -175,23 +142,11 @@ GraintableSynthEditor::ContentRoot::ContentRoot(GraintableSynthProcessor& proc,
         return juce::String(dsp::Modulator::rateNormToHz(static_cast<float>(v)), 2) + " Hz";
     };
 
-    // Mod B
-    btnModBOn_.setTooltip("Enable/Disable Modulator B");
-    btnModBOneShot_.setTooltip("One Shot: Mod B plays once per note like an envelope");
-    btnModBSync_.setTooltip("Synchronize Mod B to host DAW tempo (16 divisions)");
-    for (auto* b : { &btnModBOn_, &btnModBOneShot_, &btnModBSync_ })
-        addAndMakeVisible(b);
-    attModBOn_      = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, params::modBOn, btnModBOn_);
-    attModBSync_    = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, params::modBSync, btnModBSync_);
-    attModBOneShot_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, params::modBOneShot, btnModBOneShot_);
-    addAndMakeVisible(dispModB_);
-    addAndMakeVisible(swModBTarget_);
-
-    kModBRate_   = makeKnob(params::modBRate, "rate", "Mod B Rate (Hz free, or beat division when Sync is on)", false, 1);
-    kModBMotion_ = makeKnob(params::modBMotion, "motion", "Mod B -> Graintable Motion Speed (bipolar)", true, 3);
-    kModBVol_    = makeKnob(params::modBVol, "vol", "Mod B -> Oscillator Volume (bipolar)", true, 3);
-    kModBFilter_ = makeKnob(params::modBFilter, "filter", "Mod B -> Filter Cutoff Frequency (bipolar)", true, 3);
-    kModBModA_   = makeKnob(params::modBModA, "mod:A", "Mod B -> Mod A Total Amount (bipolar)", true, 3);
+    kModBRate_   = makeKnob(params::modBRate, "rate", "Mod B Rate", false, ui::KnobColor::Yellow, 29.0f);
+    kModBMotion_ = makeKnob(params::modBMotion, "motion", "Mod B -> Motion", true, ui::KnobColor::Teal, 24.0f);
+    kModBVol_    = makeKnob(params::modBVol, "vol", "Mod B -> Volume", true, ui::KnobColor::Teal, 24.0f);
+    kModBFilter_ = makeKnob(params::modBFilter, "filter", "Mod B -> Filter", true, ui::KnobColor::Teal, 24.0f);
+    kModBModA_   = makeKnob(params::modBModA, "mod:A", "Mod B -> Mod A", true, ui::KnobColor::Teal, 24.0f);
 
     kModBRate_->getSlider().textFromValueFunction = [this](double v)
     {
@@ -200,60 +155,85 @@ GraintableSynthEditor::ContentRoot::ContentRoot(GraintableSynthProcessor& proc,
         return juce::String(dsp::Modulator::rateNormToHz(static_cast<float>(v)), 2) + " Hz";
     };
 
-    // Shaper & Routing
-    btnShaperOn_.setTooltip("Enable/Disable Waveshaper (positioned before Filter A)");
-    addAndMakeVisible(btnShaperOn_);
-    attShaperOn_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, params::shaperOn, btnShaperOn_);
-    addAndMakeVisible(shaperModeLED_);
-    kShaperAmt_ = makeKnob(params::shaperAmt, "amt", "Waveshaper Intensity", false, 3);
-    addAndMakeVisible(routingPanel_);
-    addAndMakeVisible(filterBridge_);
-
-    // Filter A & Filter B & Filter Env
-    btnFltAOn_.setTooltip("Enable/Disable Filter A");
-    btnFltAEnv_.setTooltip("Enable Filter Envelope modulation for Filter A");
-    btnFltAKbd_.setTooltip("Filter A Keyboard Tracking");
-    btnFltBOn_.setTooltip("Enable/Disable Filter B");
-    btnFltBEnv_.setTooltip("Enable Filter Envelope modulation for Filter B");
-    btnFltBKbd_.setTooltip("Filter B Keyboard Tracking");
-    for (auto* b : { &btnFltAOn_, &btnFltAEnv_, &btnFltAKbd_, &btnFltBOn_, &btnFltBEnv_, &btnFltBKbd_ })
-        addAndMakeVisible(b);
-
-    attFltAOn_  = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, params::fltAOn, btnFltAOn_);
-    attFltAKbd_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, params::fltAKbd, btnFltAKbd_);
-    attFltAEnv_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, params::fltAEnv, btnFltAEnv_);
-    attFltBOn_  = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, params::fltBOn, btnFltBOn_);
-    attFltBKbd_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, params::fltBKbd, btnFltBKbd_);
-    attFltBEnv_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, params::fltBEnv, btnFltBEnv_);
-
-    addAndMakeVisible(fltAModeLED_);
-    addAndMakeVisible(fltBModeLED_);
-    kFltAFreq_ = makeKnob(params::fltAFreq, "freq", "Filter A Cutoff / AM Carrier Frequency (20 Hz - 20 kHz)", false, 0);
-    kFltARes_  = makeKnob(params::fltARes, "res", "Filter A Resonance / Comb Feedback / AM Mix", false, 1);
-    kFltBFreq_ = makeKnob(params::fltBFreq, "freq", "Filter B Cutoff / AM Carrier Frequency (20 Hz - 20 kHz)", false, 0);
-    kFltBRes_  = makeKnob(params::fltBRes, "res", "Filter B Resonance / Comb Feedback / AM Mix", false, 1);
-
-    slFEnvAtk_ = makeVSlider(params::fenvAttack, "A", "Filter Envelope Attack", true);
-    slFEnvDec_ = makeVSlider(params::fenvDecay, "D", "Filter Envelope Decay", true);
-    slFEnvSus_ = makeVSlider(params::fenvSustain, "S", "Filter Envelope Sustain", true);
-    slFEnvRel_ = makeVSlider(params::fenvRelease, "R", "Filter Envelope Release", true);
-    btnFEnvInv_.setTooltip("Invert Filter Envelope polarity");
+    // Filter Env
+    addAndMakeVisible(envFilterEnv_);
+    btnFEnvInv_.bindToggle(apvts_, params::fenvInvert);
     addAndMakeVisible(btnFEnvInv_);
-    attFEnvInv_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, params::fenvInvert, btnFEnvInv_);
-    kFEnvAmt_   = makeKnob(params::fenvAmount, "amt", "Filter Envelope Depth", false, 3);
+    kFEnvAmt_ = makeKnob(params::fenvAmount, "amt", "Filter Envelope Depth", false, ui::KnobColor::Teal, 25.0f);
 
-    // Output (Spread = Dark Charcoal 4, Volume = Yellow 1)
-    kMasterSpread_ = makeKnob(params::masterSpread, "spread", "Stereo Spread between Channel A (L) and Channel B (R)", false, 4);
-    kMasterVol_    = makeKnob(params::masterVol, "volume", "Master Output Volume", false, 1);
+    // Osc A & Osc B
+    btnOscAOn_.bindToggle(apvts_, params::oscAOn);
+    btnOscBOn_.bindToggle(apvts_, params::oscBOn);
+    slIndexA_.bindToParam(apvts_, params::oscAIndex);
+    slIndexB_.bindToParam(apvts_, params::oscBIndex);
+    slVolA_.bindToParam(apvts_, params::oscAVol);
+    slVolB_.bindToParam(apvts_, params::oscBVol);
+    for (juce::Component* c : { static_cast<juce::Component*>(&btnOscAOn_), static_cast<juce::Component*>(&dispOscA_),
+                                static_cast<juce::Component*>(&slIndexA_), static_cast<juce::Component*>(&envOscA_),
+                                static_cast<juce::Component*>(&slVolA_), static_cast<juce::Component*>(&btnOscBOn_),
+                                static_cast<juce::Component*>(&dispOscB_), static_cast<juce::Component*>(&slIndexB_),
+                                static_cast<juce::Component*>(&envOscB_), static_cast<juce::Component*>(&slVolB_) })
+        addAndMakeVisible(*c);
 
-    // Collapsible Interactive On-Screen & QWERTY Keyboard
+    kMotionA_ = makeKnob(params::oscAMotion, "motion", "Osc A Motion", false, ui::KnobColor::Yellow, 29.0f);
+    kShiftA_  = makeKnob(params::oscAShift,  "shift",  "Osc A Shift",  true,  ui::KnobColor::Teal,   26.0f);
+    kOctA_    = makeKnob(params::oscAOct,    "octave", "Osc A Octave", true,  ui::KnobColor::Cream,  25.0f);
+    kSemiA_   = makeKnob(params::oscASemi,   "semi",   "Osc A Semi",   false, ui::KnobColor::Cream,  25.0f);
+    kCentA_   = makeKnob(params::oscACent,   "cent",   "Osc A Cent",   true,  ui::KnobColor::Cream,  25.0f);
+
+    kMotionB_ = makeKnob(params::oscBMotion, "motion", "Osc B Motion", false, ui::KnobColor::Yellow, 29.0f);
+    kShiftB_  = makeKnob(params::oscBShift,  "shift",  "Osc B Shift",  true,  ui::KnobColor::Teal,   26.0f);
+    kOctB_    = makeKnob(params::oscBOct,    "octave", "Osc B Octave", true,  ui::KnobColor::Cream,  25.0f);
+    kSemiB_   = makeKnob(params::oscBSemi,   "semi",   "Osc B Semi",   false, ui::KnobColor::Cream,  25.0f);
+    kCentB_   = makeKnob(params::oscBCent,   "cent",   "Osc B Cent",   true,  ui::KnobColor::Cream,  25.0f);
+
+    // Routing & Shaper & Filters
+    btnRouteAToA_.bindToggle(apvts_, params::routeOscAToA);
+    btnRouteAToB_.bindToggle(apvts_, params::routeOscAToB);
+    btnRouteBToB_.bindToggle(apvts_, params::routeOscBToB);
+    btnRouteFBToA_.bindToggle(apvts_, params::routeFilterBToA);
+    for (auto* b : { &btnRouteAToA_, &btnRouteAToB_, &btnRouteBToB_, &btnRouteFBToA_ })
+    {
+        b->setOnStateChange([this]() { repaint(); });
+        addAndMakeVisible(*b);
+    }
+
+    btnShaperOn_.bindToggle(apvts_, params::shaperOn);
+    addAndMakeVisible(btnShaperOn_);
+    addAndMakeVisible(selShaperMode_);
+    kShaperAmt_ = makeKnob(params::shaperAmt, "amt", "Waveshaper Amount", false, ui::KnobColor::Teal, 25.0f);
+
+    btnFltAOn_.bindToggle(apvts_, params::fltAOn);
+    btnFltAEnv_.bindToggle(apvts_, params::fltAEnv);
+    btnFltAKbd_.bindToggle(apvts_, params::fltAKbd);
+    addAndMakeVisible(btnFltAOn_);
+    addAndMakeVisible(btnFltAEnv_);
+    addAndMakeVisible(btnFltAKbd_);
+    addAndMakeVisible(selFltAMode_);
+    kFltARes_  = makeKnob(params::fltARes,  "res",  "Filter A Resonance", false, ui::KnobColor::Yellow, 27.0f);
+    kFltAFreq_ = makeKnob(params::fltAFreq, "freq", "Filter A Frequency", false, ui::KnobColor::Cream,  40.0f);
+
+    btnFltBOn_.bindToggle(apvts_, params::fltBOn);
+    btnFltBEnv_.bindToggle(apvts_, params::fltBEnv);
+    btnFltBKbd_.bindToggle(apvts_, params::fltBKbd);
+    addAndMakeVisible(btnFltBOn_);
+    addAndMakeVisible(btnFltBEnv_);
+    addAndMakeVisible(btnFltBKbd_);
+    addAndMakeVisible(selFltBMode_);
+    kFltBRes_  = makeKnob(params::fltBRes,  "res",  "Filter B Resonance", false, ui::KnobColor::Yellow, 27.0f);
+    kFltBFreq_ = makeKnob(params::fltBFreq, "freq", "Filter B Frequency", false, ui::KnobColor::Cream,  42.0f);
+
+    // Output
+    addAndMakeVisible(ledMeter_);
+    kMasterSpread_ = makeKnob(params::masterSpread, "spread", "Stereo Spread", false, ui::KnobColor::Dark,   28.0f);
+    kMasterVol_    = makeKnob(params::masterVol,    "volume", "Master Volume", false, ui::KnobColor::Yellow, 34.0f);
+
+    // Collapsible keyboard drawer (hidden by default; keeps 1400x520 pure Malström!)
     for (auto* btn : { &octDownBtn_, &octUpBtn_ })
     {
         btn->setWantsKeyboardFocus(false);
         addChildComponent(btn);
     }
-    octDownBtn_.setTooltip("Lower QWERTY keyboard octave (Z)");
-    octUpBtn_.setTooltip("Raise QWERTY keyboard octave (X)");
     octDownBtn_.onClick = [this]() { shiftQwertyOctave(-1); };
     octUpBtn_.onClick = [this]() { shiftQwertyOctave(+1); };
 
@@ -264,28 +244,67 @@ GraintableSynthEditor::ContentRoot::ContentRoot(GraintableSynthProcessor& proc,
     keyboardComp_.setColour(juce::MidiKeyboardComponent::keyDownOverlayColourId, ui::Palette::amberBright);
     keyboardComp_.setColour(juce::MidiKeyboardComponent::textLabelColourId, ui::Palette::labelDark);
     keyboardComp_.setAvailableRange(24, 115);
-    keyboardComp_.setKeyWidth(19.8f);
+    keyboardComp_.setKeyWidth(21.6f);
     keyboardComp_.setLowestVisibleKey(48);
     keyboardComp_.setKeyPressBaseOctave(qwertyOctave_);
     addChildComponent(keyboardComp_);
 
-    for (auto* b : { &btnLegato_, &btnOscAOn_, &btnOscBOn_, &btnModAOn_, &btnModASync_, &btnModAOneShot_,
-                     &btnModBOn_, &btnModBSync_, &btnModBOneShot_, &btnShaperOn_,
-                     &btnFltAOn_, &btnFltAKbd_, &btnFltAEnv_, &btnFltBOn_, &btnFltBKbd_, &btnFltBEnv_, &btnFEnvInv_ })
-    {
-        b->setWantsKeyboardFocus(false);
-    }
-
-    for (auto* pwr : { &btnOscAOn_, &btnOscBOn_, &btnModAOn_, &btnModBOn_, &btnShaperOn_, &btnFltAOn_, &btnFltBOn_ })
-        pwr->getProperties().set("powerSquare", true);
-
-    for (auto* hsm : { &btnModAOneShot_, &btnModASync_, &btnModBOneShot_, &btnModBSync_,
-                       &btnFltAEnv_, &btnFltAKbd_, &btnFltBEnv_, &btnFltBKbd_, &btnFEnvInv_ })
-    {
-        hsm->getProperties().set("hardwareSmall", true);
-    }
-
     setSize(kBaseWidth, kBaseHeight);
+}
+
+bool GraintableSynthEditor::ContentRoot::getParamBool(const char* id) const
+{
+    if (const auto* raw = apvts_.getRawParameterValue(id))
+        return raw->load() >= 0.5f;
+    return false;
+}
+
+void GraintableSynthEditor::ContentRoot::stepPreset(int delta)
+{
+    auto& pm = processor_.getPresetManager();
+    const int cnt = pm.getNumPresets();
+    if (cnt > 0)
+    {
+        pm.loadPreset((pm.getCurrentPresetIndex() + delta + cnt) % cnt);
+        dispPreset_.refreshPreset();
+    }
+}
+
+void GraintableSynthEditor::ContentRoot::savePresetDialog()
+{
+    auto userDir = processor_.getPresetManager().getUserPresetsDirectory();
+    userDir.createDirectory();
+    fileChooser_ = std::make_unique<juce::FileChooser>("Save Graintable Preset", userDir.getChildFile("MyPreset.gtpreset"), "*.gtpreset");
+    fileChooser_->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles,
+                              [safeThis = juce::Component::SafePointer<ContentRoot>(this)](const juce::FileChooser& fc)
+    {
+        if (safeThis == nullptr) return;
+        const auto f = fc.getResult();
+        if (f != juce::File())
+        {
+            const auto target = f.hasFileExtension(".gtpreset") ? f : f.withFileExtension(".gtpreset");
+            safeThis->processor_.getPresetManager().savePresetToFile(target, target.getFileNameWithoutExtension(), "User");
+            safeThis->dispPreset_.refreshPreset();
+        }
+    });
+}
+
+void GraintableSynthEditor::ContentRoot::loadPresetDialog()
+{
+    auto userDir = processor_.getPresetManager().getUserPresetsDirectory();
+    fileChooser_ = std::make_unique<juce::FileChooser>("Load Graintable Preset",
+        userDir.isDirectory() ? userDir : juce::File::getSpecialLocation(juce::File::userHomeDirectory), "*.gtpreset");
+    fileChooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                              [safeThis = juce::Component::SafePointer<ContentRoot>(this)](const juce::FileChooser& fc)
+    {
+        if (safeThis == nullptr) return;
+        const auto f = fc.getResult();
+        if (f.existsAsFile())
+        {
+            safeThis->processor_.getPresetManager().loadPresetFromFile(f);
+            safeThis->dispPreset_.refreshPreset();
+        }
+    });
 }
 
 void GraintableSynthEditor::ContentRoot::setKeyboardVisible(bool visible)
@@ -294,7 +313,6 @@ void GraintableSynthEditor::ContentRoot::setKeyboardVisible(bool visible)
     keyboardComp_.setVisible(visible);
     octDownBtn_.setVisible(visible);
     octUpBtn_.setVisible(visible);
-    presetBar_.setKeyboardToggleState(visible);
     bgDirty_ = true;
     resized();
     repaint();
@@ -310,28 +328,20 @@ void GraintableSynthEditor::ContentRoot::shiftQwertyOctave(int delta)
 
 void GraintableSynthEditor::ContentRoot::timerUpdate(const TelemetrySnapshot& snap)
 {
-    pitchWheel_.setExternalValue(snap.pitchBendNorm);
-    modWheel_.setExternalValue(snap.modWheelNorm);
-
-    const bool levelsChanged = std::abs(snap.peakLeft - peakLeft_) > 0.015f
-                            || std::abs(snap.peakRight - peakRight_) > 0.015f;
-    peakLeft_  = snap.peakLeft;
-    peakRight_ = snap.peakRight;
+    wheelPB_.setExternalWheelValue(snap.pitchBendNorm);
+    wheelMod_.setExternalWheelValue(snap.modWheelNorm);
+    ledMeter_.setStereoLevels(snap.peakLeft, snap.peakRight);
 
     if (snap.midiNoteOnCount != lastMidiSeen_)
     {
         lastMidiSeen_ = snap.midiNoteOnCount;
         noteOnGlow_ = 1.0f;
-        repaint();
+        ledNoteOn_.setGlow(noteOnGlow_);
     }
     else if (noteOnGlow_ > 0.0f)
     {
         noteOnGlow_ = std::max(0.0f, noteOnGlow_ - 0.14f);
-        repaint();
-    }
-    else if (levelsChanged)
-    {
-        repaint(rectOut_);
+        ledNoteOn_.setGlow(noteOnGlow_);
     }
 
     if (snap.activeVoices > 0)
@@ -346,517 +356,221 @@ void GraintableSynthEditor::ContentRoot::timerUpdate(const TelemetrySnapshot& sn
     }
 }
 
-void GraintableSynthEditor::ContentRoot::layoutPlayColumn(juce::Rectangle<int> bounds)
-{
-    rectPlay_ = bounds;
-    auto area = bounds.reduced(4, 3);
-
-    // Left sub-column (100px): polyphony, portamento, range, PB & MOD wheels
-    rectPlayLeft_ = area.removeFromLeft(100);
-    auto leftCol = rectPlayLeft_.reduced(2, 1);
-    spinPoly_->setBounds(leftCol.removeFromTop(38).reduced(10, 1));
-    kPorta_->setBounds(leftCol.removeFromTop(48).withSizeKeepingCentre(46, 46));
-    spinPBRange_->setBounds(leftCol.removeFromTop(38).reduced(10, 1));
-    leftCol.removeFromTop(4);
-
-    auto wheelRow = leftCol.reduced(6, 2);
-    auto pbZone = wheelRow.removeFromLeft(wheelRow.getWidth() / 2);
-    pitchWheel_.setBounds(pbZone.reduced(4, 2));
-    modWheel_.setBounds(wheelRow.reduced(4, 2));
-
-    area.removeFromLeft(6);
-
-    // Right sub-column: legato + note on, VELOCITY, MOD WHEEL
-    auto topBar = area.removeFromTop(24);
-    btnLegato_.setBounds(topBar.removeFromLeft(90).reduced(1, 2));
-
-    area.removeFromTop(3);
-
-    const int boxH = (area.getHeight() - 4) / 2;
-    rectVelBox_ = area.removeFromTop(boxH);
-    {
-        auto velZone = rectVelBox_.reduced(3, 2);
-        velZone.removeFromTop(13); // VELOCITY header
-        const int r1H = velZone.getHeight() / 2;
-        auto velRow1 = velZone.removeFromTop(r1H);
-        rectVelPocket1_ = velRow1.withTrimmedRight(30).reduced(1, 2);
-        kVelLvlA_->setBounds(velRow1.removeFromLeft(50).withSizeKeepingCentre(46, 48));
-        kVelLvlB_->setBounds(velRow1.removeFromLeft(50).withSizeKeepingCentre(46, 48));
-        kVelFEnv_->setBounds(velRow1.removeFromLeft(50).withSizeKeepingCentre(46, 48));
-
-        auto velRow2 = velZone;
-        kVelAtk_->setBounds(velRow2.removeFromLeft(50).withSizeKeepingCentre(46, 48));
-        kVelShift_->setBounds(velRow2.removeFromLeft(50).withSizeKeepingCentre(46, 48));
-        kVelMod_->setBounds(velRow2.removeFromLeft(50).withSizeKeepingCentre(46, 48));
-        swVelTarget_.setBounds(velRow2.withSizeKeepingCentre(26, 44));
-    }
-
-    area.removeFromTop(4);
-
-    rectMWBox_ = area;
-    {
-        auto mwZone = rectMWBox_.reduced(3, 2);
-        mwZone.removeFromTop(13); // MOD WHEEL header
-        const int r1H = mwZone.getHeight() / 2;
-        auto mwRow1 = mwZone.removeFromTop(r1H);
-        rectMWPocket1_ = mwRow1.withWidth(52).reduced(1, 2);
-        kMWIndex_->setBounds(mwRow1.removeFromLeft(50).withSizeKeepingCentre(46, 48));
-
-        auto mwRow2 = mwZone;
-        kMWShift_->setBounds(mwRow2.removeFromLeft(50).withSizeKeepingCentre(46, 48));
-        kMWFilter_->setBounds(mwRow2.removeFromLeft(50).withSizeKeepingCentre(46, 48));
-        kMWMod_->setBounds(mwRow2.removeFromLeft(50).withSizeKeepingCentre(46, 48));
-        swMWTarget_.setBounds(mwRow2.withSizeKeepingCentre(26, 44));
-    }
-}
-
-void GraintableSynthEditor::ContentRoot::layoutModulatorSection(juce::Rectangle<int> bounds, bool isModB)
-{
-    if (isModB) rectModB_ = bounds;
-    else        rectModA_ = bounds;
-
-    auto strip = bounds.removeFromLeft(16);
-    auto& btnOn = isModB ? btnModBOn_ : btnModAOn_;
-    btnOn.setBounds(strip.getX() + 2, strip.getY() + 4, 12, 12);
-
-    auto area = bounds.reduced(4, 3);
-    auto& btnOS = isModB ? btnModBOneShot_ : btnModAOneShot_;
-    auto& btnSync = isModB ? btnModBSync_ : btnModASync_;
-    auto& disp = isModB ? dispModB_ : dispModA_;
-    auto& swTgt = isModB ? swModBTarget_ : swModATarget_;
-    auto& kRate = isModB ? kModBRate_ : kModARate_;
-
-    // Top row (h = 48): square CRT LCD inside dark well + stepper/1-shot/sync/A-B on sage plate!
-    auto topRow = area.removeFromTop(48);
-    swTgt.setBounds(topRow.removeFromRight(24).withSizeKeepingCentre(24, 42));
-    topRow.removeFromRight(2);
-
-    disp.setBounds(topRow.removeFromLeft(94));
-    if (isModB) rectModBWells_ = disp.getBounds().withTrimmedRight(20);
-    else        rectModAWells_ = disp.getBounds().withTrimmedRight(20);
-
-    topRow.removeFromLeft(4);
-    const int btnW = std::min(44, (topRow.getWidth() - 4) / 2);
-    btnOS.setBounds(topRow.removeFromLeft(btnW).withSizeKeepingCentre(btnW, 28));
-    topRow.removeFromLeft(2);
-    btnSync.setBounds(topRow.removeFromLeft(btnW).withSizeKeepingCentre(btnW, 28));
-
-    area.removeFromTop(2);
-
-    // Bottom row (h = 50): compact knobs (rate yellow + 3 or 4 teal knobs)
-    kRate->setBounds(area.removeFromLeft(48).withSizeKeepingCentre(46, 48));
-    area.removeFromLeft(2);
-
-    if (!isModB)
-    {
-        const int kw = area.getWidth() / 3;
-        kModAPitch_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(42, 46));
-        kModAIndex_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(42, 46));
-        kModAShift_->setBounds(area.withSizeKeepingCentre(42, 46));
-    }
-    else
-    {
-        const int kw = area.getWidth() / 4;
-        kModBMotion_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(40, 46));
-        kModBVol_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(40, 46));
-        kModBFilter_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(40, 46));
-        kModBModA_->setBounds(area.withSizeKeepingCentre(40, 46));
-    }
-}
-
-void GraintableSynthEditor::ContentRoot::layoutFilterEnv(juce::Rectangle<int> bounds)
-{
-    rectFEnv_ = bounds;
-    bounds.removeFromLeft(16); // FILTER ENV vertical strip
-    auto area = bounds.reduced(4, 4);
-
-    // Right side: inv button + amt teal knob
-    auto rightSide = area.removeFromRight(58);
-    btnFEnvInv_.setBounds(rightSide.removeFromTop(32).withSizeKeepingCentre(38, 28));
-    rightSide.removeFromTop(10);
-    kFEnvAmt_->setBounds(rightSide.withSizeKeepingCentre(46, 52));
-
-    area.removeFromRight(4);
-
-    // Left dark forest-green recessed ADSR well (136px tall!)
-    rectFEnvWell_ = area;
-    auto inner = area.reduced(3, 3);
-    const int fw = inner.getWidth() / 4;
-    slFEnvAtk_->setBounds(inner.removeFromLeft(fw));
-    slFEnvDec_->setBounds(inner.removeFromLeft(fw));
-    slFEnvSus_->setBounds(inner.removeFromLeft(fw));
-    slFEnvRel_->setBounds(inner);
-}
-
-void GraintableSynthEditor::ContentRoot::layoutOscillatorSection(juce::Rectangle<int> bounds, bool isOscB)
-{
-    if (isOscB) rectOscB_ = bounds;
-    else        rectOscA_ = bounds;
-
-    auto strip = bounds.removeFromLeft(16);
-    auto& btnOn = isOscB ? btnOscBOn_ : btnOscAOn_;
-    btnOn.setBounds(strip.getX() + 2, strip.getY() + 4, 12, 12);
-
-    auto area = bounds.reduced(5, 4);
-    auto& disp = isOscB ? dispOscB_ : dispOscA_;
-    auto& slIdx = isOscB ? slIndexB_ : slIndexA_;
-    auto& kMot = isOscB ? kMotionB_ : kMotionA_;
-    auto& kShf = isOscB ? kShiftB_ : kShiftA_;
-    auto& kOct = isOscB ? kOctB_ : kOctA_;
-    auto& kSem = isOscB ? kSemiB_ : kSemiA_;
-    auto& kCnt = isOscB ? kCentB_ : kCentA_;
-    auto& sA = isOscB ? slAtkB_ : slAtkA_;
-    auto& sD = isOscB ? slDecB_ : slDecA_;
-    auto& sS = isOscB ? slSusB_ : slSusA_;
-    auto& sR = isOscB ? slRelB_ : slRelA_;
-    auto& sV = isOscB ? slVolB_ : slVolA_;
-
-    // Far right: separate "vol" fader directly on sage faceplate
-    sV->setBounds(area.removeFromRight(30).reduced(1, 2));
-    area.removeFromRight(5);
-
-    // Dark green recessed well for A D S R
-    auto adsrWell = area.removeFromRight(112);
-    if (isOscB) rectOscBWells_ = adsrWell;
-    else        rectOscAWells_ = adsrWell;
-
-    auto wellInner = adsrWell.reduced(3, 3);
-    const int fw = wellInner.getWidth() / 4;
-    sA->setBounds(wellInner.removeFromLeft(fw));
-    sD->setBounds(wellInner.removeFromLeft(fw));
-    sS->setBounds(wellInner.removeFromLeft(fw));
-    sR->setBounds(wellInner);
-
-    area.removeFromRight(6);
-
-    // Left controls: single-line green LCD + (Motion + Hatched Index) + compact (Shift, Oct, Semi, Cent)
-    disp.setBounds(area.removeFromTop(26));
-    area.removeFromTop(4);
-
-    auto midRow = area.removeFromTop(46);
-    kMot->setBounds(midRow.removeFromLeft(46).withSizeKeepingCentre(44, 46));
-    midRow.removeFromLeft(4);
-    auto idxBox = midRow.reduced(0, 5);
-    idxBox.removeFromBottom(11);
-    slIdx.setBounds(idxBox);
-
-    area.removeFromTop(4);
-    auto botRow = area;
-    const int kw = botRow.getWidth() / 4;
-    kShf->setBounds(botRow.removeFromLeft(kw).withSizeKeepingCentre(46, 52));
-    kOct->setBounds(botRow.removeFromLeft(kw).withSizeKeepingCentre(42, 48));
-    kSem->setBounds(botRow.removeFromLeft(kw).withSizeKeepingCentre(42, 48));
-    kCnt->setBounds(botRow.withSizeKeepingCentre(42, 48));
-}
-
-void GraintableSynthEditor::ContentRoot::layoutProcessingAndOut(juce::Rectangle<int> bounds)
-{
-    // Left vertical routing spine (x = 760..786, w = 26, y = 108..426)
-    rectRoute_ = bounds.removeFromLeft(26);
-    routingPanel_.setBounds(rectRoute_);
-
-    // Right sub-column (Filter Env already occupies y = 0..136 on right x=932..1146!)
-    // Inside bounds (x = 786..1146, w = 360, y = 108..426, h = 318):
-    //   SHAPER:   x = 786..920 (w=134), y = 108..268 (h=160)
-    //   Pipe:     x = 920..932 (w=12)
-    //   FILTER A: x = 932..1146 (w=214), y = 136..268 (h=132) — aligns flush with SHAPER bottom y=268!
-    //   FILTER B: x = 786..998 (w=212), y = 268..426 (h=158)
-    //   OUTPUT:   x = 998..1146 (w=148), y = 268..426 (h=158)
-    const int baseX = bounds.getX();
-    const int baseY = bounds.getY(); // 108 relative to faceplate (6+108 = 114 absolute)
-
-    rectShaper_ = juce::Rectangle<int>(baseX, baseY, 134, 160);
-    rectPipe_   = juce::Rectangle<int>(baseX + 134, baseY + 28, 12, 132);
-    rectFltA_   = juce::Rectangle<int>(baseX + 146, baseY + 28, bounds.getWidth() - 146, 132);
-    rectFltB_   = juce::Rectangle<int>(baseX, baseY + 160, 212, bounds.getHeight() - 160);
-    rectOut_    = juce::Rectangle<int>(baseX + 212, baseY + 160, bounds.getWidth() - 212, bounds.getHeight() - 160);
-
-    // Upward Bridge Arrow (FB -> SHAPER) perched at the seam y = baseY+160
-    rectBridge_ = juce::Rectangle<int>(rectShaper_.getX(), rectFltB_.getY() - 11, rectShaper_.getWidth(), 22);
-    filterBridge_.setBounds(rectBridge_);
-
-    // Shaper controls
-    {
-        auto s = rectShaper_;
-        btnShaperOn_.setBounds(s.getX() + 2, s.getY() + 4, 12, 12);
-        s.removeFromLeft(16);
-        auto inner = s.reduced(4, 6);
-        shaperModeLED_.setBounds(inner.removeFromLeft(56));
-        kShaperAmt_->setBounds(inner.withSizeKeepingCentre(44, 52));
-    }
-
-    auto layoutFlt = [](juce::Rectangle<int> r,
-                        juce::Point<float>& resC, float& resR,
-                        juce::Point<float>& freqC, float& freqR,
-                        juce::ToggleButton& on, juce::ToggleButton& env, juce::ToggleButton& kbd,
-                        ui::ModeSelectorLEDGroup& modes, ui::LabeledKnob& res, ui::LabeledKnob& freq)
-    {
-        on.setBounds(r.getX() + 2, r.getY() + 4, 12, 12);
-        r.removeFromLeft(16);
-        auto inner = r.reduced(4, 4);
-
-        modes.setBounds(inner.removeFromLeft(56));
-        inner.removeFromLeft(2);
-
-        auto btnRow = inner.removeFromTop(26);
-        const int bw = std::min(40, (btnRow.getWidth() - 4) / 2);
-        env.setBounds(btnRow.removeFromLeft(bw).withSizeKeepingCentre(bw, 26));
-        btnRow.removeFromLeft(4);
-        kbd.setBounds(btnRow.removeFromLeft(bw).withSizeKeepingCentre(bw, 26));
-
-        inner.removeFromTop(4);
-
-        // Diagonal layout matching IMAGEN 1: res lower-left (44x52), freq higher-right (62x68)
-        auto resCol = inner.removeFromLeft(48);
-        const auto freqBox = inner.withSizeKeepingCentre(62, 68);
-        const auto resBox = resCol.withSizeKeepingCentre(44, 52).withBottomY(freqBox.getBottom());
-        freq.setBounds(freqBox);
-        res.setBounds(resBox);
-
-        // Store exact dial circle centers (12px bottom label excluded) for figure-8 dark green pod
-        const auto resSliderB = resBox.withTrimmedBottom(12).toFloat();
-        const auto freqSliderB = freqBox.withTrimmedBottom(12).toFloat();
-        resC = resSliderB.getCentre();
-        resR = std::min(resSliderB.getWidth(), resSliderB.getHeight()) * 0.34f;
-        freqC = freqSliderB.getCentre();
-        freqR = std::min(freqSliderB.getWidth(), freqSliderB.getHeight()) * 0.34f;
-    };
-
-    layoutFlt(rectFltA_, fltAResC_, fltAResR_, fltAFreqC_, fltAFreqR_,
-              btnFltAOn_, btnFltAEnv_, btnFltAKbd_, fltAModeLED_, *kFltARes_, *kFltAFreq_);
-    layoutFlt(rectFltB_, fltBResC_, fltBResR_, fltBFreqC_, fltBFreqR_,
-              btnFltBOn_, btnFltBEnv_, btnFltBKbd_, fltBModeLED_, *kFltBRes_, *kFltBFreq_);
-
-    // Output (Left vertical LED bar meter + Dark Spread knob top + Yellow Volume knob bottom)
-    {
-        auto a = rectOut_.reduced(6, 6);
-        rectMeter_ = a.removeFromLeft(18).reduced(1, 24);
-        a.removeFromLeft(4);
-        kMasterSpread_->setBounds(a.removeFromTop(58).withSizeKeepingCentre(48, 54));
-        a.removeFromTop(4);
-        kMasterVol_->setBounds(a.withSizeKeepingCentre(58, 62));
-    }
-}
-
 void GraintableSynthEditor::ContentRoot::resized()
 {
-    auto area = getLocalBounds();
+    using namespace ui;
     bgDirty_ = true;
 
+    const int W = kBaseWidth;
+    const int H = kBaseHeight;
+
+    // Header
+    dispPreset_.setBounds(spec::dispPreset.toPixels(W, H));
+    const auto stepRect = spec::btnPresetStep.toPixels(W, H);
+    btnPresetUp_.setBounds(stepRect.getX(), stepRect.getY(), stepRect.getWidth(), stepRect.getHeight() / 2);
+    btnPresetDown_.setBounds(stepRect.getX(), stepRect.getY() + stepRect.getHeight() / 2, stepRect.getWidth(), stepRect.getHeight() - stepRect.getHeight() / 2);
+    btnPresetLoad_.setBounds(spec::btnPresetLoad.toPixels(W, H));
+    btnPresetSave_.setBounds(spec::btnPresetSave.toPixels(W, H));
+
+    // Discreet keyboard drawer toggle on bottom right rack ear (keeps 1400x520 faceplate untouched)
+    btnKeysToggle_.setBounds(1344, 464, 46, 26);
+
+    // Play / Velocity / Mod Wheel
+    dispPoly_->setBounds(spec::dispPoly.toPixels(W, H));
+    kPorta_->setBounds(spec::knobPorta.toPixels(W, H));
+    dispPBRange_->setBounds(spec::dispPBRange.toPixels(W, H));
+    wheelPB_.setBounds(spec::wheelPB.toPixels(W, H));
+    wheelMod_.setBounds(spec::wheelMod.toPixels(W, H));
+    btnLegato_.setBounds(spec::btnLegato.toPixels(W, H));
+    ledNoteOn_.setBounds(spec::ledNoteOn.toPixels(W, H));
+
+    kVelLvlA_->setBounds(spec::knobVelLvlA.toPixels(W, H));
+    kVelLvlB_->setBounds(spec::knobVelLvlB.toPixels(W, H));
+    kVelFEnv_->setBounds(spec::knobVelFEnv.toPixels(W, H));
+    kVelAtk_->setBounds(spec::knobVelAtk.toPixels(W, H));
+    kVelShift_->setBounds(spec::knobVelShift.toPixels(W, H));
+    kVelMod_->setBounds(spec::knobVelMod.toPixels(W, H));
+    selVelTarget_.setBounds(spec::selVelTarget.toPixels(W, H));
+
+    kMWIndex_->setBounds(spec::knobMWIndex.toPixels(W, H));
+    kMWShift_->setBounds(spec::knobMWShift.toPixels(W, H));
+    kMWFilter_->setBounds(spec::knobMWFilter.toPixels(W, H));
+    kMWMod_->setBounds(spec::knobMWMod.toPixels(W, H));
+    selMWTarget_.setBounds(spec::selMWTarget.toPixels(W, H));
+
+    // Mod A & Mod B
+    btnModAOn_.setBounds(spec::btnModAOn.toPixels(W, H));
+    dispModA_.setBounds(spec::dispModACurve.toPixels(W, H));
+    btnModA1Shot_.setBounds(spec::btnModA1Shot.toPixels(W, H));
+    btnModASync_.setBounds(spec::btnModASync.toPixels(W, H));
+    selModATarget_.setBounds(spec::selModATarget.toPixels(W, H));
+    kModARate_->setBounds(spec::knobModARate.toPixels(W, H));
+    kModAPitch_->setBounds(spec::knobModAPitch.toPixels(W, H));
+    kModAIndex_->setBounds(spec::knobModAIndex.toPixels(W, H));
+    kModAShift_->setBounds(spec::knobModAShift.toPixels(W, H));
+
+    btnModBOn_.setBounds(spec::btnModBOn.toPixels(W, H));
+    dispModB_.setBounds(spec::dispModBCurve.toPixels(W, H));
+    btnModB1Shot_.setBounds(spec::btnModB1Shot.toPixels(W, H));
+    btnModBSync_.setBounds(spec::btnModBSync.toPixels(W, H));
+    selModBTarget_.setBounds(spec::selModBTarget.toPixels(W, H));
+    kModBRate_->setBounds(spec::knobModBRate.toPixels(W, H));
+    kModBMotion_->setBounds(spec::knobModBMotion.toPixels(W, H));
+    kModBVol_->setBounds(spec::knobModBVol.toPixels(W, H));
+    kModBFilter_->setBounds(spec::knobModBFilter.toPixels(W, H));
+    kModBModA_->setBounds(spec::knobModBModA.toPixels(W, H));
+
+    // Filter Env
+    envFilterEnv_.setBounds(spec::envFilterEnv.toPixels(W, H));
+    btnFEnvInv_.setBounds(spec::btnFEnvInv.toPixels(W, H));
+    kFEnvAmt_->setBounds(spec::knobFEnvAmt.toPixels(W, H));
+
+    // Osc A & Osc B (+174px vertical offset for Osc B)
+    constexpr float oscBOffset = 174.0f;
+    btnOscAOn_.setBounds(spec::btnOscAOn.toPixels(W, H));
+    dispOscA_.setBounds(spec::dispOscATable.toPixels(W, H));
+    kMotionA_->setBounds(spec::knobOscAMotion.toPixels(W, H));
+    slIndexA_.setBounds(spec::slOscAIndex.toPixels(W, H));
+    kShiftA_->setBounds(spec::knobOscAShift.toPixels(W, H));
+    kOctA_->setBounds(spec::knobOscAOct.toPixels(W, H));
+    kSemiA_->setBounds(spec::knobOscASemi.toPixels(W, H));
+    kCentA_->setBounds(spec::knobOscACent.toPixels(W, H));
+    envOscA_.setBounds(spec::envOscAADSR.toPixels(W, H));
+    slVolA_.setBounds(spec::slOscAVol.toPixels(W, H));
+
+    btnOscBOn_.setBounds(shiftY(spec::btnOscAOn, oscBOffset).toPixels(W, H));
+    dispOscB_.setBounds(shiftY(spec::dispOscATable, oscBOffset).toPixels(W, H));
+    kMotionB_->setBounds(shiftY(spec::knobOscAMotion, oscBOffset).toPixels(W, H));
+    slIndexB_.setBounds(shiftY(spec::slOscAIndex, oscBOffset).toPixels(W, H));
+    kShiftB_->setBounds(shiftY(spec::knobOscAShift, oscBOffset).toPixels(W, H));
+    kOctB_->setBounds(shiftY(spec::knobOscAOct, oscBOffset).toPixels(W, H));
+    kSemiB_->setBounds(shiftY(spec::knobOscASemi, oscBOffset).toPixels(W, H));
+    kCentB_->setBounds(shiftY(spec::knobOscACent, oscBOffset).toPixels(W, H));
+    envOscB_.setBounds(shiftY(spec::envOscAADSR, oscBOffset).toPixels(W, H));
+    slVolB_.setBounds(shiftY(spec::slOscAVol, oscBOffset).toPixels(W, H));
+
+    // Routing & Shaper & Filters & Output
+    btnRouteAToA_.setBounds(spec::btnRouteAToA.toPixels(W, H));
+    btnRouteAToB_.setBounds(spec::btnRouteAToB.toPixels(W, H));
+    btnRouteBToB_.setBounds(spec::btnRouteBToB.toPixels(W, H));
+    btnRouteFBToA_.setBounds(spec::btnRouteFBToA.toPixels(W, H));
+
+    btnShaperOn_.setBounds(spec::btnShaperOn.toPixels(W, H));
+    selShaperMode_.setBounds(spec::selShaperMode.toPixels(W, H));
+    kShaperAmt_->setBounds(spec::knobShaperAmt.toPixels(W, H));
+
+    btnFltAOn_.setBounds(spec::btnFltAOn.toPixels(W, H));
+    selFltAMode_.setBounds(spec::selFltAMode.toPixels(W, H));
+    btnFltAEnv_.setBounds(spec::btnFltAEnv.toPixels(W, H));
+    btnFltAKbd_.setBounds(spec::btnFltAKbd.toPixels(W, H));
+    kFltARes_->setBounds(spec::knobFltARes.toPixels(W, H));
+    kFltAFreq_->setBounds(spec::knobFltAFreq.toPixels(W, H));
+
+    btnFltBOn_.setBounds(spec::btnFltBOn.toPixels(W, H));
+    selFltBMode_.setBounds(spec::selFltBMode.toPixels(W, H));
+    btnFltBEnv_.setBounds(spec::btnFltBEnv.toPixels(W, H));
+    btnFltBKbd_.setBounds(spec::btnFltBKbd.toPixels(W, H));
+    kFltBRes_->setBounds(spec::knobFltBRes.toPixels(W, H));
+    kFltBFreq_->setBounds(spec::knobFltBFreq.toPixels(W, H));
+
+    ledMeter_.setBounds(spec::ledOutputMeter.toPixels(W, H));
+    kMasterSpread_->setBounds(spec::knobMasterSpread.toPixels(W, H));
+    kMasterVol_->setBounds(spec::knobMasterVol.toPixels(W, H));
+
+    // Optional collapsible keyboard drawer below 520px rack height
     if (keyboardVisible_)
     {
-        auto keysStrip = area.removeFromBottom(64).reduced(16, 4);
-        rectKeys_ = keysStrip;
-        auto octPanel = keysStrip.removeFromLeft(128).reduced(3, 3);
+        rectKeys_ = juce::Rectangle<int>(16, kBaseHeight + 2, kBaseWidth - 32, kExpandedHeight - kBaseHeight - 6);
+        auto ks = rectKeys_;
+        auto octPanel = ks.removeFromLeft(132).reduced(4, 3);
         auto octBtns = octPanel.removeFromBottom(21);
         octDownBtn_.setBounds(octBtns.removeFromLeft(octBtns.getWidth() / 2).reduced(1));
         octUpBtn_.setBounds(octBtns.reduced(1));
-        keyboardComp_.setBounds(keysStrip.reduced(2, 2));
+        keyboardComp_.setBounds(ks.reduced(2, 2));
     }
     else
     {
         rectKeys_ = {};
         keyboardComp_.setBounds(0, kExpandedHeight + 10, kBaseWidth, 40);
     }
-
-    // Rack frame matching IMAGEN 1: Left ear 24px, Right ear 18px, top 6px, bottom 8px -> 1146 x 426 faceplate
-    area.removeFromLeft(24);
-    area.removeFromRight(18);
-    area.removeFromTop(6);
-    area.removeFromBottom(8);
-
-    // Far Right Top: FILTER ENV extends down to y=136 relative (28px taller than MOD A/B!)
-    auto rightEnvRect = juce::Rectangle<int>(area.getX() + 932, area.getY(), area.getWidth() - 932, 136);
-    layoutFilterEnv(rightEnvRect);
-
-    // Top-Left & Top-Center Row (h = 108): [Malström Header 332] [MOD A 300] [MOD B 300]
-    presetBar_.setBounds(area.getX(), area.getY(), 332, 108);
-    layoutModulatorSection({ area.getX() + 332, area.getY(), 300, 108 }, false);
-    layoutModulatorSection({ area.getX() + 632, area.getY(), 300, 108 }, true);
-
-    // Lower Body (y = +108, h = 318):
-    auto body = area.withTrimmedTop(108);
-    layoutPlayColumn(body.removeFromLeft(332));
-
-    auto oscCol = body.removeFromLeft(428);
-    const int oscH = oscCol.getHeight() / 2;
-    layoutOscillatorSection(oscCol.removeFromTop(oscH), false);
-    layoutOscillatorSection(oscCol, true);
-
-    layoutProcessingAndOut(body);
 }
 
 void GraintableSynthEditor::ContentRoot::rebuildBackgroundCache()
 {
-    const int w = std::max(1, getWidth());
-    const int h = std::max(1, getHeight());
-    bgCache_ = juce::Image(juce::Image::ARGB, w, h, true);
+    using namespace ui;
+    const int W = kBaseWidth;
+    const int H = kBaseHeight;
+    const int fullW = std::max(1, getWidth());
+    const int fullH = std::max(1, getHeight());
+
+    bgCache_ = juce::Image(juce::Image::ARGB, fullW, fullH, true);
     juce::Graphics g(bgCache_);
 
-    const float rackH = static_cast<float>(keyboardVisible_ ? (h - 64) : h);
-    g.fillAll(ui::Palette::rackChassis);
+    CustomPanel::drawTexturedRackBackground(g, fullW, fullH, static_cast<float>(H));
 
-    // Textured dark green-olive Rack Ears & top/bottom rack bezel
-    ui::fillTexturedPlate(g, { 0.0f, 0.0f, static_cast<float>(w), rackH }, ui::Palette::rackEar, ui::Palette::rackEarDark, 0.055f, 0x101u);
+    // Moss Header plaque + Gothic Malström logo
+    const auto headerRect = spec::panelHeader.toPixels(W, H);
+    fillTexturedPlate(g, headerRect.toFloat(), Palette::headerGreenTop, Palette::headerGreenBot, 0.045f, 0x9123a4u);
+    drawGothicMalstromLogo(g, spec::logoZone.toFloatPixels(static_cast<float>(W), static_cast<float>(H)));
+    g.setColour(Palette::labelLight.withAlpha(0.92f));
+    g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
+    g.drawText("G R A I N T A B L E   S Y N T H E S I Z E R",
+               headerRect.getX() + 34, headerRect.getY() + 78, headerRect.getWidth() - 40, 15, juce::Justification::centred);
 
-    auto drawScrew = [&](float cx, float cy)
+    // Darker matte slate-olive surface for Output section matching reference
+    const auto outputRect = spec::panelOutput.toPixels(W, H);
+    fillTexturedPlate(g, outputRect.toFloat(), Palette::outputPlateTop, Palette::outputPlateBot, 0.04f, 0x4512u);
+
+    // Module frames & 20px vertical title strips
+    CustomPanel::drawModuleSection(g, spec::panelPlay.toPixels(W, H), "", false);
+    CustomPanel::drawModuleSection(g, spec::panelModA.toPixels(W, H), "MOD A", true);
+    CustomPanel::drawModuleSection(g, spec::panelModB.toPixels(W, H), "MOD B", true);
+    CustomPanel::drawModuleSection(g, spec::panelFilterEnv.toPixels(W, H), "FILTER ENV", false);
+    CustomPanel::drawModuleSection(g, spec::panelOscA.toPixels(W, H), "OSC A", true);
+    CustomPanel::drawModuleSection(g, spec::panelOscB.toPixels(W, H), "OSC B", true);
+    CustomPanel::drawModuleSection(g, spec::panelShaper.toPixels(W, H), "SHAPER", true);
+    CustomPanel::drawModuleSection(g, spec::panelFilterA.toPixels(W, H), "FILTER A", true);
+    CustomPanel::drawModuleSection(g, outputRect, "", false);
+
+    // Filter B with authentic 45-deg top-right chamfer (1164,336 -> 1188,362)
     {
-        g.setColour(ui::Palette::lcdBg);
-        g.fillEllipse(cx - 4.5f, cy - 4.5f, 9.0f, 9.0f);
-        g.setColour(ui::Palette::knobRing);
-        g.drawEllipse(cx - 4.0f, cy - 4.0f, 8.0f, 8.0f, 0.9f);
-        g.drawLine(cx - 2.5f, cy - 1.5f, cx + 2.5f, cy + 1.5f, 1.2f);
-    };
-    drawScrew(9.0f, 14.0f);
-    drawScrew(static_cast<float>(w - 9), 14.0f);
-    drawScrew(9.0f, rackH - 14.0f);
-    drawScrew(static_cast<float>(w - 9), rackH - 14.0f);
-
-    // Iconic worn cream-ivory tape label "MALSTROM 1" on left rack ear
-    {
-        const auto tape = juce::Rectangle<float>(4.0f, rackH * 0.27f, 16.5f, rackH * 0.46f);
-        g.setColour(juce::Colours::black.withAlpha(0.45f));
-        g.fillRoundedRectangle(tape.translated(1.0f, 1.5f), 2.0f);
-        ui::fillTexturedPlate(g, tape, ui::Palette::tapeCream, ui::Palette::tapeCream.darker(0.08f), 0.03f, 0x55au);
-        g.setColour(ui::Palette::borderDark);
-        g.drawRoundedRectangle(tape, 1.8f, 0.8f);
-
-        juce::Graphics::ScopedSaveState ss(g);
-        const float cx = tape.getCentreX();
-        const float cy = tape.getCentreY();
-        g.addTransform(juce::AffineTransform::rotation(-juce::MathConstants<float>::halfPi, cx, cy));
-        g.setColour(ui::Palette::labelDark);
-        g.setFont(juce::FontOptions(9.8f, juce::Font::bold));
-        g.drawText("MALSTROM 1", static_cast<int>(cx - 75), static_cast<int>(cy - 8), 150, 16, juce::Justification::centred);
+        const auto fb = spec::panelFilterB.toPixels(W, H);
+        CustomPanel::drawModuleSection(g, fb, "FILTER B", true);
+        juce::Path chamfer;
+        chamfer.startNewSubPath(1164.0f, 335.0f);
+        chamfer.lineTo(1189.0f, 335.0f);
+        chamfer.lineTo(1189.0f, 362.0f);
+        chamfer.closeSubPath();
+        g.setColour(Palette::outputPlateTop);
+        g.fillPath(chamfer);
+        g.setColour(Palette::borderDark);
+        g.drawLine(1164.0f, 336.0f, 1188.0f, 362.0f, 1.3f);
     }
 
-    // Textured brushed sage-olive main hardware faceplate
-    const auto plate = juce::Rectangle<float>(24.0f, 6.0f, static_cast<float>(w - 42), rackH - 14.0f);
-    ui::fillTexturedPlate(g, plate, ui::Palette::faceplateTop, ui::Palette::faceplateBottom, 0.045f, 0x7712u);
-    ui::drawBevelGroove(g, plate, false);
+    // Play dividers & Velocity/MW capsule pockets (measured x=190, velTopY=194, mwTopY=346)
+    CustomPanel::drawPlaySubDividers(
+        g,
+        spec::panelPlay.toPixels(W, H),
+        190,
+        194,
+        346,
+        spec::velPocketTop.toPixels(W, H),
+        spec::mwPocketTop.toPixels(W, H));
 
-    // Module borders & 16px dark olive-green vertical title strips
-    auto drawModule = [&](juce::Rectangle<int> r, const juce::String& title, bool hasPowerBtn)
-    {
-        if (r.isEmpty()) return;
-        const auto rf = r.toFloat();
-        g.setColour(ui::Palette::borderDark);
-        g.drawRect(rf, 1.0f);
-        g.setColour(ui::Palette::borderLight.withAlpha(0.38f));
-        g.drawHorizontalLine(r.getY() + 1, rf.getX() + 1.0f, rf.getRight() - 1.0f);
+    // Slanted Shaper -> Filter A pipe
+    CustomPanel::drawSlantedShaperPipe(g, spec::panelShaperPipe.toPixels(W, H));
 
-        if (title.isNotEmpty())
-        {
-            const auto strip = rf.withWidth(16.0f);
-            ui::fillTexturedPlate(g, strip, ui::Palette::stripGreen, ui::Palette::stripGreenDark, 0.03f, 0x3311u);
-            g.setColour(ui::Palette::borderDark);
-            g.drawVerticalLine(r.getX() + 16, rf.getY(), rf.getBottom());
+    // Diagonal figure-8 dark green pods behind Res & Freq in Filter A & Filter B
+    CustomPanel::drawFilterDiagonalPod(g, kFltARes_->getBounds(), kFltARes_->getDialRadius(),
+                                          kFltAFreq_->getBounds(), kFltAFreq_->getDialRadius());
+    CustomPanel::drawFilterDiagonalPod(g, kFltBRes_->getBounds(), kFltBRes_->getDialRadius(),
+                                          kFltBFreq_->getBounds(), kFltBFreq_->getDialRadius());
 
-            juce::Graphics::ScopedSaveState ss(g);
-            const float topOff = hasPowerBtn ? 18.0f : 4.0f;
-            const auto textZone = strip.withTrimmedTop(topOff);
-            const float cx = textZone.getCentreX();
-            const float cy = textZone.getCentreY();
-            g.addTransform(juce::AffineTransform::rotation(-juce::MathConstants<float>::halfPi, cx, cy));
-            g.setColour(ui::Palette::labelLight);
-            g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
-            g.drawText(title, static_cast<int>(cx - textZone.getHeight() * 0.5f),
-                       static_cast<int>(cy - 8), static_cast<int>(textZone.getHeight()), 16,
-                       juce::Justification::centred);
-        }
-    };
-
-    drawModule(rectPlay_, "", false);
-    drawModule(rectModA_, "MOD A", true);
-    drawModule(rectModB_, "MOD B", true);
-    drawModule(rectFEnv_, "FILTER ENV", false);
-    drawModule(rectOscA_, "OSC A", true);
-    drawModule(rectOscB_, "OSC B", true);
-    drawModule(rectShaper_, "SHAPER", true);
-    drawModule(rectFltA_, "FILTER A", true);
-    drawModule(rectFltB_, "FILTER B", true);
-    drawModule(rectOut_, "", false);
-
-    // Forest-green framing ribs & pale sage capsule pockets inside Play/Velocity/ModWheel (matching IMAGEN 1!)
-    {
-        g.setColour(ui::Palette::stripGreen.withAlpha(0.85f));
-        g.fillRect(rectPlayLeft_.getRight() + 1, rectPlay_.getY() + 2, 3, rectPlay_.getHeight() - 4);
-        g.fillRect(rectVelBox_.getX(), rectVelBox_.getY() - 2, rectVelBox_.getWidth(), 3);
-        g.fillRect(rectMWBox_.getX(), rectMWBox_.getY() - 2, rectMWBox_.getWidth(), 3);
-
-        for (const auto& pocket : { rectVelPocket1_, rectMWPocket1_ })
-        {
-            if (pocket.isEmpty()) continue;
-            const auto pf = pocket.toFloat();
-            g.setColour(ui::Palette::borderLight.withAlpha(0.45f));
-            g.fillRoundedRectangle(pf, pf.getHeight() * 0.48f);
-            g.setColour(ui::Palette::stripGreen.withAlpha(0.55f));
-            g.drawRoundedRectangle(pf, pf.getHeight() * 0.48f, 1.0f);
-        }
-
-        g.setColour(ui::Palette::labelDark);
-        g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
-        g.drawText("note on", rectPlay_.getX() + 216, rectPlay_.getY() + 6, 56, 16, juce::Justification::centredLeft);
-        g.drawText("VELOCITY",  rectVelBox_.getX(), rectVelBox_.getY() + 1, rectVelBox_.getWidth() - 4, 13, juce::Justification::centredRight);
-        g.drawText("MOD WHEEL", rectMWBox_.getX(),  rectMWBox_.getY() + 1,  rectMWBox_.getWidth() - 4,  13, juce::Justification::centredRight);
-    }
-
-    // Recessed dark forest-green hardware wells (square MOD LCDs, OSC ADSRs, FILTER ENV)
-    auto drawGreenWell = [&](juce::Rectangle<int> r)
-    {
-        if (r.isEmpty()) return;
-        const auto rf = r.toFloat();
-        ui::fillTexturedPlate(g, rf, ui::Palette::wellGreenTop, ui::Palette::wellGreenBot, 0.03f, 0x4482u);
-        ui::drawBevelGroove(g, rf, true);
-    };
-
-    drawGreenWell(rectModAWells_);
-    drawGreenWell(rectModBWells_);
-    drawGreenWell(rectOscAWells_);
-    drawGreenWell(rectOscBWells_);
-    drawGreenWell(rectFEnvWell_);
-
-    // Authentic diagonal figure-8 dark forest-green pods behind Res + Freq in Filter A & Filter B
-    ui::drawDiagonalFilterPod(g, fltAResC_, fltAResR_, fltAFreqC_, fltAFreqR_);
-    ui::drawDiagonalFilterPod(g, fltBResC_, fltBResR_, fltBFreqC_, fltBFreqR_);
-
-    // Slanted olive connector funnel from SHAPER into lower FILTER A
-    {
-        const float px = static_cast<float>(rectPipe_.getX());
-        const float pw = static_cast<float>(rectPipe_.getWidth());
-        const float py = static_cast<float>(rectPipe_.getY() + 26);
-        juce::Path pipe;
-        pipe.startNewSubPath(px, py - 12.0f);
-        pipe.lineTo(px + pw, py + 4.0f);
-        pipe.lineTo(px + pw, py + 48.0f);
-        pipe.lineTo(px, py + 64.0f);
-        pipe.closeSubPath();
-        g.setColour(ui::Palette::stripGreen);
-        g.fillPath(pipe);
-        g.setColour(ui::Palette::borderDark);
-        g.strokePath(pipe, juce::PathStrokeType(1.0f));
-    }
-
-    // "index" silkscreen label centered under Osc A / Osc B horizontal index sliders
-    g.setColour(ui::Palette::labelDark);
-    g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
-    g.drawText("index", rectOscA_.getX() + 72, rectOscA_.getY() + 68, 176, 12, juce::Justification::centred);
-    g.drawText("index", rectOscB_.getX() + 72, rectOscB_.getY() + 68, 176, 12, juce::Justification::centred);
-
-    // Stereo meter dark housing in Output section
-    if (!rectMeter_.isEmpty())
-    {
-        g.setColour(ui::Palette::lcdBg);
-        g.fillRoundedRectangle(rectMeter_.toFloat(), 2.0f);
-        ui::drawBevelGroove(g, rectMeter_.toFloat(), true);
-    }
-
-    // Bottom keyboard drawer chrome (when expanded)
     if (keyboardVisible_ && !rectKeys_.isEmpty())
     {
-        g.setColour(ui::Palette::panelDark);
+        g.setColour(Palette::panelDark);
         g.fillRoundedRectangle(rectKeys_.toFloat(), 3.0f);
-        g.setColour(ui::Palette::borderDark);
+        g.setColour(Palette::borderDark);
         g.drawRoundedRectangle(rectKeys_.toFloat(), 3.0f, 1.0f);
     }
 
@@ -870,46 +584,29 @@ void GraintableSynthEditor::ContentRoot::paint(juce::Graphics& g)
 
     g.drawImageAt(bgCache_, 0, 0);
 
-    // Live "note on" amber LED beside legato
-    {
-        const float ledX = static_cast<float>(rectPlay_.getX() + 208);
-        const float ledY = static_cast<float>(rectPlay_.getY() + 14);
-        g.setColour(ui::Palette::labelDark);
-        g.fillEllipse(ledX - 3.8f, ledY - 3.8f, 7.6f, 7.6f);
-        g.setColour(noteOnGlow_ > 0.05f ? ui::Palette::amberBright : ui::Palette::amberDim);
-        g.fillEllipse(ledX - 2.6f, ledY - 2.6f, 5.2f, 5.2f);
-    }
+    // Dynamic routing pipe lines
+    const auto routeRect = ui::spec::panelRouting.toPixels(kBaseWidth, kBaseHeight);
+    ui::CustomPanel::drawRoutingSpineLines(
+        g,
+        btnRouteAToA_.getBounds().getCentre(),
+        btnRouteAToB_.getBounds().getCentre(),
+        btnRouteBToB_.getBounds().getCentre(),
+        routeRect.getX(),
+        routeRect.getRight(),
+        getParamBool(params::routeOscAToA),
+        getParamBool(params::routeOscAToB),
+        getParamBool(params::routeOscBToB));
 
-    // Live vertical segmented stereo LED bar meter in bottom-right Output section
-    if (!rectMeter_.isEmpty())
-    {
-        const auto m = rectMeter_.toFloat().reduced(2.5f, 4.0f);
-        constexpr int numSegs = 12;
-        const float segH = (m.getHeight() - static_cast<float>(numSegs - 1)) / static_cast<float>(numSegs);
-        const float colW = (m.getWidth() - 2.0f) * 0.5f;
+    ui::CustomPanel::drawFilterBridgeUpArrow(
+        g,
+        btnRouteFBToA_.getBounds().getCentre(),
+        322, 344,
+        924, 1092,
+        getParamBool(params::routeFilterBToA));
 
-        for (int ch = 0; ch < 2; ++ch)
-        {
-            const float lvl = std::clamp(ch == 0 ? peakLeft_ : peakRight_, 0.0f, 1.0f);
-            const float cx = m.getX() + static_cast<float>(ch) * (colW + 2.0f);
-            const int litCount = static_cast<int>(std::round(lvl * static_cast<float>(numSegs)));
-
-            for (int s = 0; s < numSegs; ++s)
-            {
-                const float sy = m.getBottom() - static_cast<float>(s + 1) * (segH + 1.0f);
-                const bool lit = (s < litCount);
-                juce::Colour col = (s >= numSegs - 2) ? ui::Palette::ledRed
-                                 : (s >= numSegs - 4 ? ui::Palette::amberBright : ui::Palette::lcdGreen);
-                g.setColour(lit ? col : ui::Palette::lcdGrid.darker(0.3f));
-                g.fillRect(cx, sy, colW, segH);
-            }
-        }
-    }
-
-    // Keyboard drawer octave readout when open
     if (keyboardVisible_ && !rectKeys_.isEmpty())
     {
-        const auto octLcd = juce::Rectangle<int>(rectKeys_.getX() + 6, rectKeys_.getY() + 4, 118, 22);
+        const auto octLcd = juce::Rectangle<int>(rectKeys_.getX() + 6, rectKeys_.getY() + 4, 120, 22);
         g.setColour(ui::Palette::lcdBg);
         g.fillRoundedRectangle(octLcd.toFloat(), 2.0f);
         g.setColour(ui::Palette::lcdGreen);
@@ -931,7 +628,7 @@ GraintableSynthEditor::GraintableSynthEditor(GraintableSynthProcessor& proc)
     setWantsKeyboardFocus(true);
 
     constrainer_.setFixedAspectRatio(static_cast<double>(kBaseWidth) / static_cast<double>(kBaseHeight));
-    constrainer_.setSizeLimits(891, 330, 1782, 660);
+    constrainer_.setSizeLimits(700, 260, 2100, 780);
     setConstrainer(&constrainer_);
     setResizable(true, true);
     setSize(kBaseWidth, kBaseHeight);
@@ -961,15 +658,21 @@ void GraintableSynthEditor::setKeyboardVisible(bool visible)
 
     const int logicalH = visible ? kExpandedHeight : kBaseHeight;
     constrainer_.setFixedAspectRatio(static_cast<double>(kBaseWidth) / static_cast<double>(logicalH));
-    constrainer_.setSizeLimits(891, visible ? 378 : 330, 1782, visible ? 756 : 660);
+    constrainer_.setSizeLimits(700, visible ? 294 : 260, 2100, visible ? 882 : 780);
 
-    const int curW = std::max(891, getWidth());
+    const int curW = std::max(700, getWidth());
     const int newH = static_cast<int>(std::lround(static_cast<double>(curW) * static_cast<double>(logicalH) / static_cast<double>(kBaseWidth)));
     setSize(curW, newH);
 }
 
 bool GraintableSynthEditor::keyPressed(const juce::KeyPress& key)
 {
+    if (key.isKeyCode(juce::KeyPress::F1Key))
+    {
+        setKeyboardVisible(!keyboardVisible_);
+        return true;
+    }
+
     const auto ch = juce::CharacterFunctions::toLowerCase(key.getTextCharacter());
     if (ch == 'z')
     {

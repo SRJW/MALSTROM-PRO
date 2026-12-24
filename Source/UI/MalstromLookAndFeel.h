@@ -7,24 +7,26 @@ namespace graintable::ui
 
 namespace Palette
 {
-    // Faithful classic Malström hardware palette (olive-sage brushed metal + forest green wells)
-    inline const juce::Colour rackChassis     { 0xff192018 };
-    inline const juce::Colour rackEar         { 0xff3b582e };
-    inline const juce::Colour rackEarDark     { 0xff293e20 };
-    inline const juce::Colour headerGreenTop  { 0xff497136 };
-    inline const juce::Colour headerGreenBot  { 0xff345526 };
-    inline const juce::Colour faceplateTop    { 0xffbcc8ae };
-    inline const juce::Colour faceplateBottom { 0xffa6b398 };
-    inline const juce::Colour wellGreenTop    { 0xff375b2b };
-    inline const juce::Colour wellGreenBot    { 0xff294620 };
-    inline const juce::Colour stripGreen      { 0xff446534 };
-    inline const juce::Colour stripGreenDark  { 0xff304a24 };
-    inline const juce::Colour panelDark       { 0xff2a3c23 };
-    inline const juce::Colour panelMid        { 0xffb8c4aa };
-    inline const juce::Colour panelInset      { 0xffaab79d };
+    // Faithful classic Malström hardware palette (olive-sage brushed metal + cool leaf-green wells)
+    inline const juce::Colour rackChassis     { 0xff182116 };
+    inline const juce::Colour rackEar         { 0xff3d5c37 };
+    inline const juce::Colour rackEarDark     { 0xff2b4326 };
+    inline const juce::Colour headerGreenTop  { 0xff59844e };
+    inline const juce::Colour headerGreenBot  { 0xff4a7241 };
+    inline const juce::Colour faceplateTop    { 0xffbacab6 };
+    inline const juce::Colour faceplateBottom { 0xffa4b4a0 };
+    inline const juce::Colour wellGreenTop    { 0xff5c8b51 };
+    inline const juce::Colour wellGreenBot    { 0xff47703e };
+    inline const juce::Colour stripGreen      { 0xff2e4429 };
+    inline const juce::Colour stripGreenDark  { 0xff21331d };
+    inline const juce::Colour panelDark       { 0xff283b22 };
+    inline const juce::Colour panelMid        { 0xffb3c3af };
+    inline const juce::Colour panelInset      { 0xff808e7c };
+    inline const juce::Colour outputPlateTop  { 0xff82907e };
+    inline const juce::Colour outputPlateBot  { 0xff6e7b6b };
     inline const juce::Colour tapeCream       { 0xffeae5d0 };
-    inline const juce::Colour borderDark      { 0xff46563c };
-    inline const juce::Colour borderLight     { 0xffe4ebd9 };
+    inline const juce::Colour borderDark      { 0xff42543d };
+    inline const juce::Colour borderLight     { 0xffe4eee1 };
 
     inline const juce::Colour lcdBg           { 0xff111c0d };
     inline const juce::Colour lcdGrid         { 0xff233a1a };
