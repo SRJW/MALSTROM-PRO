@@ -175,5 +175,42 @@ if(GRAINTABLE_BUILD_TESTS)
             juce::juce_dsp
         )
         add_test(NAME GraintablePluginTests COMMAND GraintablePluginTests)
+
+        # ======================================================================
+        # Independent Reference Audio Laboratory (Offline Analysis & Reporting)
+        # ======================================================================
+        add_library(GraintableAudioLabLib STATIC
+            Analysis/ReferenceAudioLab.cpp
+        )
+        target_include_directories(GraintableAudioLabLib PUBLIC
+            ${CMAKE_CURRENT_SOURCE_DIR}
+            ${CMAKE_CURRENT_SOURCE_DIR}/Source
+        )
+        target_compile_definitions(GraintableAudioLabLib PUBLIC
+            JUCE_WEB_BROWSER=0
+            JUCE_USE_CURL=0
+            JUCE_STANDALONE_APPLICATION=0
+        )
+        target_link_libraries(GraintableAudioLabLib PUBLIC
+            juce::juce_audio_formats
+            juce::juce_audio_basics
+            juce::juce_dsp
+            juce::juce_graphics
+        )
+
+        add_executable(ReferenceAudioLab
+            Analysis/main.cpp
+        )
+        target_link_libraries(ReferenceAudioLab PRIVATE
+            GraintableAudioLabLib
+        )
+
+        add_executable(GraintableAudioLabTests
+            Tests/Analysis/AudioLabTests.cpp
+        )
+        target_link_libraries(GraintableAudioLabTests PRIVATE
+            GraintableAudioLabLib
+        )
+        add_test(NAME GraintableAudioLabTests COMMAND GraintableAudioLabTests)
     endif()
 endif()
