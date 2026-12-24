@@ -327,11 +327,11 @@ void testEditorInstantiationScalingAndPainting()
             check(!malEditor->isKeyboardVisible() && malEditor->getHeight() == graintable::GraintableSynthEditor::kBaseHeight,
                   "Keyboard toggle collapses editor back to authentic rack ratio");
         }
-        editor->setSize(930, 338);
+        editor->setSize(891, 330);
         editor->resized();
-        editor->setSize(1550, 563);
+        editor->setSize(1485, 550);
         editor->resized();
-        check(editor->getWidth() == 1550 && editor->getHeight() == 563,
+        check(editor->getWidth() == 1485 && editor->getHeight() == 550,
               "Editor scales cleanly across target resolutions");
     }
 

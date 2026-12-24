@@ -242,7 +242,7 @@ GraintableSynthEditor::ContentRoot::ContentRoot(GraintableSynthProcessor& proc,
     attFEnvInv_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, params::fenvInvert, btnFEnvInv_);
     kFEnvAmt_   = makeKnob(params::fenvAmount, "amt", "Filter Envelope Depth", false, 3);
 
-    // Output (Spread = Dark Charcoal 4, Volume = Yellow 1 — exact Malström hardware!)
+    // Output (Spread = Dark Charcoal 4, Volume = Yellow 1)
     kMasterSpread_ = makeKnob(params::masterSpread, "spread", "Stereo Spread between Channel A (L) and Channel B (R)", false, 4);
     kMasterVol_    = makeKnob(params::masterVol, "volume", "Master Output Volume", false, 1);
 
@@ -264,7 +264,7 @@ GraintableSynthEditor::ContentRoot::ContentRoot(GraintableSynthProcessor& proc,
     keyboardComp_.setColour(juce::MidiKeyboardComponent::keyDownOverlayColourId, ui::Palette::amberBright);
     keyboardComp_.setColour(juce::MidiKeyboardComponent::textLabelColourId, ui::Palette::labelDark);
     keyboardComp_.setAvailableRange(24, 115);
-    keyboardComp_.setKeyWidth(20.6f);
+    keyboardComp_.setKeyWidth(19.8f);
     keyboardComp_.setLowestVisibleKey(48);
     keyboardComp_.setKeyPressBaseOctave(qwertyOctave_);
     addChildComponent(keyboardComp_);
@@ -349,61 +349,64 @@ void GraintableSynthEditor::ContentRoot::timerUpdate(const TelemetrySnapshot& sn
 void GraintableSynthEditor::ContentRoot::layoutPlayColumn(juce::Rectangle<int> bounds)
 {
     rectPlay_ = bounds;
-    auto area = bounds.reduced(5, 4);
+    auto area = bounds.reduced(4, 3);
 
-    // Left sub-column: polyphony, portamento, range, 3D pitch & mod wheels
-    auto leftCol = area.removeFromLeft(98);
-    spinPoly_->setBounds(leftCol.removeFromTop(42).reduced(8, 1));
-    kPorta_->setBounds(leftCol.removeFromTop(48).withSizeKeepingCentre(50, 48));
-    spinPBRange_->setBounds(leftCol.removeFromTop(42).reduced(8, 1));
+    // Left sub-column (100px): polyphony, portamento, range, PB & MOD wheels
+    rectPlayLeft_ = area.removeFromLeft(100);
+    auto leftCol = rectPlayLeft_.reduced(2, 1);
+    spinPoly_->setBounds(leftCol.removeFromTop(38).reduced(10, 1));
+    kPorta_->setBounds(leftCol.removeFromTop(48).withSizeKeepingCentre(46, 46));
+    spinPBRange_->setBounds(leftCol.removeFromTop(38).reduced(10, 1));
     leftCol.removeFromTop(4);
 
-    auto wheelRow = leftCol.reduced(4, 2);
+    auto wheelRow = leftCol.reduced(6, 2);
     auto pbZone = wheelRow.removeFromLeft(wheelRow.getWidth() / 2);
-    pitchWheel_.setBounds(pbZone.reduced(5, 2));
-    modWheel_.setBounds(wheelRow.reduced(5, 2));
+    pitchWheel_.setBounds(pbZone.reduced(4, 2));
+    modWheel_.setBounds(wheelRow.reduced(4, 2));
 
     area.removeFromLeft(6);
 
     // Right sub-column: legato + note on, VELOCITY, MOD WHEEL
     auto topBar = area.removeFromTop(24);
-    btnLegato_.setBounds(topBar.removeFromLeft(94).reduced(1, 2));
+    btnLegato_.setBounds(topBar.removeFromLeft(90).reduced(1, 2));
 
     area.removeFromTop(3);
 
     const int boxH = (area.getHeight() - 4) / 2;
     rectVelBox_ = area.removeFromTop(boxH);
     {
-        auto velZone = rectVelBox_.reduced(2, 2);
-        velZone.removeFromTop(14); // VELOCITY header
-        const int r1H = (velZone.getHeight()) / 2;
+        auto velZone = rectVelBox_.reduced(3, 2);
+        velZone.removeFromTop(13); // VELOCITY header
+        const int r1H = velZone.getHeight() / 2;
         auto velRow1 = velZone.removeFromTop(r1H);
-        kVelLvlA_->setBounds(velRow1.removeFromLeft(56));
-        kVelLvlB_->setBounds(velRow1.removeFromLeft(56));
-        kVelFEnv_->setBounds(velRow1.removeFromLeft(56));
+        rectVelPocket1_ = velRow1.withTrimmedRight(30).reduced(1, 2);
+        kVelLvlA_->setBounds(velRow1.removeFromLeft(50).withSizeKeepingCentre(46, 48));
+        kVelLvlB_->setBounds(velRow1.removeFromLeft(50).withSizeKeepingCentre(46, 48));
+        kVelFEnv_->setBounds(velRow1.removeFromLeft(50).withSizeKeepingCentre(46, 48));
 
         auto velRow2 = velZone;
-        kVelAtk_->setBounds(velRow2.removeFromLeft(56));
-        kVelShift_->setBounds(velRow2.removeFromLeft(56));
-        kVelMod_->setBounds(velRow2.removeFromLeft(56));
-        swVelTarget_.setBounds(velRow2.reduced(2, 4));
+        kVelAtk_->setBounds(velRow2.removeFromLeft(50).withSizeKeepingCentre(46, 48));
+        kVelShift_->setBounds(velRow2.removeFromLeft(50).withSizeKeepingCentre(46, 48));
+        kVelMod_->setBounds(velRow2.removeFromLeft(50).withSizeKeepingCentre(46, 48));
+        swVelTarget_.setBounds(velRow2.withSizeKeepingCentre(26, 44));
     }
 
     area.removeFromTop(4);
 
     rectMWBox_ = area;
     {
-        auto mwZone = rectMWBox_.reduced(2, 2);
-        mwZone.removeFromTop(14); // MOD WHEEL header
-        const int r1H = (mwZone.getHeight()) / 2;
+        auto mwZone = rectMWBox_.reduced(3, 2);
+        mwZone.removeFromTop(13); // MOD WHEEL header
+        const int r1H = mwZone.getHeight() / 2;
         auto mwRow1 = mwZone.removeFromTop(r1H);
-        kMWIndex_->setBounds(mwRow1.removeFromLeft(56));
+        rectMWPocket1_ = mwRow1.withWidth(52).reduced(1, 2);
+        kMWIndex_->setBounds(mwRow1.removeFromLeft(50).withSizeKeepingCentre(46, 48));
 
         auto mwRow2 = mwZone;
-        kMWShift_->setBounds(mwRow2.removeFromLeft(56));
-        kMWFilter_->setBounds(mwRow2.removeFromLeft(56));
-        kMWMod_->setBounds(mwRow2.removeFromLeft(56));
-        swMWTarget_.setBounds(mwRow2.reduced(2, 4));
+        kMWShift_->setBounds(mwRow2.removeFromLeft(50).withSizeKeepingCentre(46, 48));
+        kMWFilter_->setBounds(mwRow2.removeFromLeft(50).withSizeKeepingCentre(46, 48));
+        kMWMod_->setBounds(mwRow2.removeFromLeft(50).withSizeKeepingCentre(46, 48));
+        swMWTarget_.setBounds(mwRow2.withSizeKeepingCentre(26, 44));
     }
 }
 
@@ -412,74 +415,72 @@ void GraintableSynthEditor::ContentRoot::layoutModulatorSection(juce::Rectangle<
     if (isModB) rectModB_ = bounds;
     else        rectModA_ = bounds;
 
-    auto strip = bounds.removeFromLeft(18);
+    auto strip = bounds.removeFromLeft(16);
     auto& btnOn = isModB ? btnModBOn_ : btnModAOn_;
-    btnOn.setBounds(strip.getX() + 2, strip.getY() + 5, 14, 14);
+    btnOn.setBounds(strip.getX() + 2, strip.getY() + 4, 12, 12);
 
-    auto area = bounds.reduced(5, 4);
+    auto area = bounds.reduced(4, 3);
     auto& btnOS = isModB ? btnModBOneShot_ : btnModAOneShot_;
     auto& btnSync = isModB ? btnModBSync_ : btnModASync_;
     auto& disp = isModB ? dispModB_ : dispModA_;
     auto& swTgt = isModB ? swModBTarget_ : swModATarget_;
     auto& kRate = isModB ? kModBRate_ : kModARate_;
 
-    // Far right target rocker A-B
-    swTgt.setBounds(area.removeFromRight(26).reduced(1, 14));
-    area.removeFromRight(2);
+    // Top row (h = 48): square CRT LCD inside dark well + stepper/1-shot/sync/A-B on sage plate!
+    auto topRow = area.removeFromTop(48);
+    swTgt.setBounds(topRow.removeFromRight(24).withSizeKeepingCentre(24, 42));
+    topRow.removeFromRight(2);
 
-    // Top half: recessed forest-green well holding CRT LCD + 1-shot & sync capsules
-    auto topRow = area.removeFromTop(58);
-    if (isModB) rectModBWells_ = topRow;
-    else        rectModAWells_ = topRow;
+    disp.setBounds(topRow.removeFromLeft(94));
+    if (isModB) rectModBWells_ = disp.getBounds().withTrimmedRight(20);
+    else        rectModAWells_ = disp.getBounds().withTrimmedRight(20);
 
-    auto topInner = topRow.reduced(3, 3);
-    disp.setBounds(topInner.removeFromLeft(134));
-    topInner.removeFromLeft(6);
-    const int btnW = std::min(48, (topInner.getWidth() - 4) / 2);
-    btnOS.setBounds(topInner.removeFromLeft(btnW).withSizeKeepingCentre(btnW, 28));
-    topInner.removeFromLeft(4);
-    btnSync.setBounds(topInner.removeFromLeft(btnW).withSizeKeepingCentre(btnW, 28));
+    topRow.removeFromLeft(4);
+    const int btnW = std::min(44, (topRow.getWidth() - 4) / 2);
+    btnOS.setBounds(topRow.removeFromLeft(btnW).withSizeKeepingCentre(btnW, 28));
+    topRow.removeFromLeft(2);
+    btnSync.setBounds(topRow.removeFromLeft(btnW).withSizeKeepingCentre(btnW, 28));
 
     area.removeFromTop(2);
 
-    // Bottom half: Rate (yellow) + Destinations (teal)
-    kRate->setBounds(area.removeFromLeft(50));
+    // Bottom row (h = 50): compact knobs (rate yellow + 3 or 4 teal knobs)
+    kRate->setBounds(area.removeFromLeft(48).withSizeKeepingCentre(46, 48));
     area.removeFromLeft(2);
 
     if (!isModB)
     {
         const int kw = area.getWidth() / 3;
-        kModAPitch_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(46, 52));
-        kModAIndex_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(46, 52));
-        kModAShift_->setBounds(area.withSizeKeepingCentre(46, 52));
+        kModAPitch_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(42, 46));
+        kModAIndex_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(42, 46));
+        kModAShift_->setBounds(area.withSizeKeepingCentre(42, 46));
     }
     else
     {
         const int kw = area.getWidth() / 4;
-        kModBMotion_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(44, 52));
-        kModBVol_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(44, 52));
-        kModBFilter_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(44, 52));
-        kModBModA_->setBounds(area.withSizeKeepingCentre(44, 52));
+        kModBMotion_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(40, 46));
+        kModBVol_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(40, 46));
+        kModBFilter_->setBounds(area.removeFromLeft(kw).withSizeKeepingCentre(40, 46));
+        kModBModA_->setBounds(area.withSizeKeepingCentre(40, 46));
     }
 }
 
 void GraintableSynthEditor::ContentRoot::layoutFilterEnv(juce::Rectangle<int> bounds)
 {
     rectFEnv_ = bounds;
-    bounds.removeFromLeft(18); // FILTER ENV dark vertical strip
-    auto area = bounds.reduced(5, 4);
+    bounds.removeFromLeft(16); // FILTER ENV vertical strip
+    auto area = bounds.reduced(4, 4);
 
-    // Right side: inv hardware small button + amt teal knob
-    auto rightSide = area.removeFromRight(62);
-    btnFEnvInv_.setBounds(rightSide.removeFromTop(34).withSizeKeepingCentre(42, 28));
-    rightSide.removeFromTop(8);
-    kFEnvAmt_->setBounds(rightSide.withSizeKeepingCentre(50, 56));
+    // Right side: inv button + amt teal knob
+    auto rightSide = area.removeFromRight(58);
+    btnFEnvInv_.setBounds(rightSide.removeFromTop(32).withSizeKeepingCentre(38, 28));
+    rightSide.removeFromTop(10);
+    kFEnvAmt_->setBounds(rightSide.withSizeKeepingCentre(46, 52));
 
-    area.removeFromRight(5);
+    area.removeFromRight(4);
 
-    // Left dark forest-green recessed ADSR well
+    // Left dark forest-green recessed ADSR well (136px tall!)
     rectFEnvWell_ = area;
-    auto inner = area.reduced(4, 3);
+    auto inner = area.reduced(3, 3);
     const int fw = inner.getWidth() / 4;
     slFEnvAtk_->setBounds(inner.removeFromLeft(fw));
     slFEnvDec_->setBounds(inner.removeFromLeft(fw));
@@ -492,11 +493,11 @@ void GraintableSynthEditor::ContentRoot::layoutOscillatorSection(juce::Rectangle
     if (isOscB) rectOscB_ = bounds;
     else        rectOscA_ = bounds;
 
-    auto strip = bounds.removeFromLeft(18);
+    auto strip = bounds.removeFromLeft(16);
     auto& btnOn = isOscB ? btnOscBOn_ : btnOscAOn_;
-    btnOn.setBounds(strip.getX() + 2, strip.getY() + 5, 14, 14);
+    btnOn.setBounds(strip.getX() + 2, strip.getY() + 4, 12, 12);
 
-    auto area = bounds.reduced(6, 4);
+    auto area = bounds.reduced(5, 4);
     auto& disp = isOscB ? dispOscB_ : dispOscA_;
     auto& slIdx = isOscB ? slIndexB_ : slIndexA_;
     auto& kMot = isOscB ? kMotionB_ : kMotionA_;
@@ -510,118 +511,130 @@ void GraintableSynthEditor::ContentRoot::layoutOscillatorSection(juce::Rectangle
     auto& sR = isOscB ? slRelB_ : slRelA_;
     auto& sV = isOscB ? slVolB_ : slVolA_;
 
-    // Far right: separate "vol" fader directly on faceplate (outside green ADSR well!)
-    sV->setBounds(area.removeFromRight(32).reduced(2, 2));
-    area.removeFromRight(6);
+    // Far right: separate "vol" fader directly on sage faceplate
+    sV->setBounds(area.removeFromRight(30).reduced(1, 2));
+    area.removeFromRight(5);
 
     // Dark green recessed well for A D S R
-    auto adsrWell = area.removeFromRight(120);
+    auto adsrWell = area.removeFromRight(112);
     if (isOscB) rectOscBWells_ = adsrWell;
     else        rectOscAWells_ = adsrWell;
 
-    auto wellInner = adsrWell.reduced(4, 3);
+    auto wellInner = adsrWell.reduced(3, 3);
     const int fw = wellInner.getWidth() / 4;
     sA->setBounds(wellInner.removeFromLeft(fw));
     sD->setBounds(wellInner.removeFromLeft(fw));
     sS->setBounds(wellInner.removeFromLeft(fw));
     sR->setBounds(wellInner);
 
-    area.removeFromRight(8);
+    area.removeFromRight(6);
 
-    // Left zone: Single-line green LCD + (Motion + Index groove) + (Shift, Oct, Semi, Cent)
-    disp.setBounds(area.removeFromTop(28));
+    // Left controls: single-line green LCD + (Motion + Hatched Index) + compact (Shift, Oct, Semi, Cent)
+    disp.setBounds(area.removeFromTop(26));
     area.removeFromTop(4);
 
-    auto midRow = area.removeFromTop(52);
-    kMot->setBounds(midRow.removeFromLeft(50));
+    auto midRow = area.removeFromTop(46);
+    kMot->setBounds(midRow.removeFromLeft(46).withSizeKeepingCentre(44, 46));
     midRow.removeFromLeft(4);
-    auto idxBox = midRow.reduced(0, 6);
-    idxBox.removeFromBottom(12); // "index" label painted underneath
+    auto idxBox = midRow.reduced(0, 5);
+    idxBox.removeFromBottom(11);
     slIdx.setBounds(idxBox);
 
-    area.removeFromTop(2);
+    area.removeFromTop(4);
     auto botRow = area;
     const int kw = botRow.getWidth() / 4;
-    kShf->setBounds(botRow.removeFromLeft(kw));
-    kOct->setBounds(botRow.removeFromLeft(kw));
-    kSem->setBounds(botRow.removeFromLeft(kw));
-    kCnt->setBounds(botRow);
+    kShf->setBounds(botRow.removeFromLeft(kw).withSizeKeepingCentre(46, 52));
+    kOct->setBounds(botRow.removeFromLeft(kw).withSizeKeepingCentre(42, 48));
+    kSem->setBounds(botRow.removeFromLeft(kw).withSizeKeepingCentre(42, 48));
+    kCnt->setBounds(botRow.withSizeKeepingCentre(42, 48));
 }
 
 void GraintableSynthEditor::ContentRoot::layoutProcessingAndOut(juce::Rectangle<int> bounds)
 {
-    // Left vertical routing spine (26px) spanning height of Osc A + Osc B
+    // Left vertical routing spine (x = 760..786, w = 26, y = 108..426)
     rectRoute_ = bounds.removeFromLeft(26);
     routingPanel_.setBounds(rectRoute_);
 
-    const int halfH = bounds.getHeight() / 2;
-    auto midRow = bounds.removeFromTop(halfH);
-    auto botRow = bounds;
+    // Right sub-column (Filter Env already occupies y = 0..136 on right x=932..1146!)
+    // Inside bounds (x = 786..1146, w = 360, y = 108..426, h = 318):
+    //   SHAPER:   x = 786..920 (w=134), y = 108..268 (h=160)
+    //   Pipe:     x = 920..932 (w=12)
+    //   FILTER A: x = 932..1146 (w=214), y = 136..268 (h=132) — aligns flush with SHAPER bottom y=268!
+    //   FILTER B: x = 786..998 (w=212), y = 268..426 (h=158)
+    //   OUTPUT:   x = 998..1146 (w=148), y = 268..426 (h=158)
+    const int baseX = bounds.getX();
+    const int baseY = bounds.getY(); // 108 relative to faceplate (6+108 = 114 absolute)
 
-    // Middle Row: SHAPER (142) + Pipe (14) + FILTER A (224, aligns with FILTER ENV above!)
-    rectShaper_ = midRow.removeFromLeft(142);
-    rectPipe_   = midRow.removeFromLeft(14);
-    rectFltA_   = midRow;
+    rectShaper_ = juce::Rectangle<int>(baseX, baseY, 134, 160);
+    rectPipe_   = juce::Rectangle<int>(baseX + 134, baseY + 28, 12, 132);
+    rectFltA_   = juce::Rectangle<int>(baseX + 146, baseY + 28, bounds.getWidth() - 146, 132);
+    rectFltB_   = juce::Rectangle<int>(baseX, baseY + 160, 212, bounds.getHeight() - 160);
+    rectOut_    = juce::Rectangle<int>(baseX + 212, baseY + 160, bounds.getWidth() - 212, bounds.getHeight() - 160);
+
+    // Upward Bridge Arrow (FB -> SHAPER) perched at the seam y = baseY+160
+    rectBridge_ = juce::Rectangle<int>(rectShaper_.getX(), rectFltB_.getY() - 11, rectShaper_.getWidth(), 22);
+    filterBridge_.setBounds(rectBridge_);
 
     // Shaper controls
     {
         auto s = rectShaper_;
-        btnShaperOn_.setBounds(s.getX() + 2, s.getY() + 5, 14, 14);
-        s.removeFromLeft(18);
-        auto inner = s.reduced(4, 5);
-        shaperModeLED_.setBounds(inner.removeFromLeft(62));
-        kShaperAmt_->setBounds(inner.withSizeKeepingCentre(46, 56));
+        btnShaperOn_.setBounds(s.getX() + 2, s.getY() + 4, 12, 12);
+        s.removeFromLeft(16);
+        auto inner = s.reduced(4, 6);
+        shaperModeLED_.setBounds(inner.removeFromLeft(56));
+        kShaperAmt_->setBounds(inner.withSizeKeepingCentre(44, 52));
     }
 
-    // Bottom Row: FILTER B (242) + OUTPUT (138)
-    rectFltB_ = botRow.removeFromLeft(242);
-    rectOut_  = botRow;
-
-    // Upward Bridge Arrow (FB -> SHAPER) perched at the seam between Shaper and Filter B
-    rectBridge_ = juce::Rectangle<int>(rectShaper_.getX(), rectFltB_.getY() - 12, rectShaper_.getWidth(), 22);
-    filterBridge_.setBounds(rectBridge_);
-
     auto layoutFlt = [](juce::Rectangle<int> r,
-                        juce::Rectangle<int>& podRect,
+                        juce::Point<float>& resC, float& resR,
+                        juce::Point<float>& freqC, float& freqR,
                         juce::ToggleButton& on, juce::ToggleButton& env, juce::ToggleButton& kbd,
                         ui::ModeSelectorLEDGroup& modes, ui::LabeledKnob& res, ui::LabeledKnob& freq)
     {
-        on.setBounds(r.getX() + 2, r.getY() + 5, 14, 14);
-        r.removeFromLeft(18);
-        auto inner = r.reduced(5, 5);
+        on.setBounds(r.getX() + 2, r.getY() + 4, 12, 12);
+        r.removeFromLeft(16);
+        auto inner = r.reduced(4, 4);
 
-        modes.setBounds(inner.removeFromLeft(62));
-        inner.removeFromLeft(4);
+        modes.setBounds(inner.removeFromLeft(56));
+        inner.removeFromLeft(2);
 
-        auto btnRow = inner.removeFromTop(30);
-        const int bw = std::min(44, (btnRow.getWidth() - 4) / 2);
-        env.setBounds(btnRow.removeFromLeft(bw).withSizeKeepingCentre(bw, 28));
-        btnRow.removeFromLeft(6);
-        kbd.setBounds(btnRow.removeFromLeft(bw).withSizeKeepingCentre(bw, 28));
+        auto btnRow = inner.removeFromTop(26);
+        const int bw = std::min(40, (btnRow.getWidth() - 4) / 2);
+        env.setBounds(btnRow.removeFromLeft(bw).withSizeKeepingCentre(bw, 26));
+        btnRow.removeFromLeft(4);
+        kbd.setBounds(btnRow.removeFromLeft(bw).withSizeKeepingCentre(bw, 26));
 
         inner.removeFromTop(4);
 
-        // Dark forest-green recessed pod strictly behind the rotary knob circles
-        podRect = inner.withTrimmedBottom(26).reduced(3, 5);
-
-        auto knobZone = inner.withTrimmedBottom(2);
-        auto resCol = knobZone.removeFromLeft(50);
-        const auto freqBox = knobZone.withSizeKeepingCentre(72, 78);
+        // Diagonal layout matching IMAGEN 1: res lower-left (44x52), freq higher-right (62x68)
+        auto resCol = inner.removeFromLeft(48);
+        const auto freqBox = inner.withSizeKeepingCentre(62, 68);
+        const auto resBox = resCol.withSizeKeepingCentre(44, 52).withBottomY(freqBox.getBottom());
         freq.setBounds(freqBox);
-        res.setBounds(resCol.withSizeKeepingCentre(50, 62).withBottomY(freqBox.getBottom()));
+        res.setBounds(resBox);
+
+        // Store exact dial circle centers (12px bottom label excluded) for figure-8 dark green pod
+        const auto resSliderB = resBox.withTrimmedBottom(12).toFloat();
+        const auto freqSliderB = freqBox.withTrimmedBottom(12).toFloat();
+        resC = resSliderB.getCentre();
+        resR = std::min(resSliderB.getWidth(), resSliderB.getHeight()) * 0.34f;
+        freqC = freqSliderB.getCentre();
+        freqR = std::min(freqSliderB.getWidth(), freqSliderB.getHeight()) * 0.34f;
     };
 
-    layoutFlt(rectFltA_, rectFltAPod_, btnFltAOn_, btnFltAEnv_, btnFltAKbd_, fltAModeLED_, *kFltARes_, *kFltAFreq_);
-    layoutFlt(rectFltB_, rectFltBPod_, btnFltBOn_, btnFltBEnv_, btnFltBKbd_, fltBModeLED_, *kFltBRes_, *kFltBFreq_);
+    layoutFlt(rectFltA_, fltAResC_, fltAResR_, fltAFreqC_, fltAFreqR_,
+              btnFltAOn_, btnFltAEnv_, btnFltAKbd_, fltAModeLED_, *kFltARes_, *kFltAFreq_);
+    layoutFlt(rectFltB_, fltBResC_, fltBResR_, fltBFreqC_, fltBFreqR_,
+              btnFltBOn_, btnFltBEnv_, btnFltBKbd_, fltBModeLED_, *kFltBRes_, *kFltBFreq_);
 
-    // Output (Stereo Meter on left + Dark Spread knob top + Yellow Volume knob bottom)
+    // Output (Left vertical LED bar meter + Dark Spread knob top + Yellow Volume knob bottom)
     {
-        auto a = rectOut_.reduced(6, 5);
-        rectMeter_ = a.removeFromLeft(20).reduced(2, 22);
+        auto a = rectOut_.reduced(6, 6);
+        rectMeter_ = a.removeFromLeft(18).reduced(1, 24);
         a.removeFromLeft(4);
-        kMasterSpread_->setBounds(a.removeFromTop(62).withSizeKeepingCentre(54, 58));
+        kMasterSpread_->setBounds(a.removeFromTop(58).withSizeKeepingCentre(48, 54));
         a.removeFromTop(4);
-        kMasterVol_->setBounds(a.withSizeKeepingCentre(72, 74));
+        kMasterVol_->setBounds(a.withSizeKeepingCentre(58, 62));
     }
 }
 
@@ -632,9 +645,9 @@ void GraintableSynthEditor::ContentRoot::resized()
 
     if (keyboardVisible_)
     {
-        auto keysStrip = area.removeFromBottom(62).reduced(18, 4);
+        auto keysStrip = area.removeFromBottom(64).reduced(16, 4);
         rectKeys_ = keysStrip;
-        auto octPanel = keysStrip.removeFromLeft(134).reduced(4, 3);
+        auto octPanel = keysStrip.removeFromLeft(128).reduced(3, 3);
         auto octBtns = octPanel.removeFromBottom(21);
         octDownBtn_.setBounds(octBtns.removeFromLeft(octBtns.getWidth() / 2).reduced(1));
         octUpBtn_.setBounds(octBtns.reduced(1));
@@ -643,31 +656,34 @@ void GraintableSynthEditor::ContentRoot::resized()
     else
     {
         rectKeys_ = {};
-        // Keep bounds valid offscreen so MidiKeyboardComponent QWERTY handler remains active
         keyboardComp_.setBounds(0, kExpandedHeight + 10, kBaseWidth, 40);
     }
 
-    // Left rack ear (28px, contains MALSTROM 1 tape) & Right rack ear (18px) + top/bottom 5px rails
-    area.removeFromLeft(28);
+    // Rack frame matching IMAGEN 1: Left ear 24px, Right ear 18px, top 6px, bottom 8px -> 1146 x 426 faceplate
+    area.removeFromLeft(24);
     area.removeFromRight(18);
-    area.reduce(0, 5); // Now 1194 x 440 faceplate!
+    area.removeFromTop(6);
+    area.removeFromBottom(8);
 
-    // Top Row (h = 124): [Malström Header 342] [MOD A 304] [MOD B 324] [FILTER ENV 224]
-    auto topRow = area.removeFromTop(124);
-    presetBar_.setBounds(topRow.removeFromLeft(342));
-    layoutModulatorSection(topRow.removeFromLeft(304), false);
-    layoutModulatorSection(topRow.removeFromLeft(324), true);
-    layoutFilterEnv(topRow);
+    // Far Right Top: FILTER ENV extends down to y=136 relative (28px taller than MOD A/B!)
+    auto rightEnvRect = juce::Rectangle<int>(area.getX() + 932, area.getY(), area.getWidth() - 932, 136);
+    layoutFilterEnv(rightEnvRect);
 
-    // Lower Rows (h = 316): [Play/Vel/MW 342] [OSC A/B 446] [Routing+Shaper/Filters/Out 406]
-    layoutPlayColumn(area.removeFromLeft(342));
+    // Top-Left & Top-Center Row (h = 108): [Malström Header 332] [MOD A 300] [MOD B 300]
+    presetBar_.setBounds(area.getX(), area.getY(), 332, 108);
+    layoutModulatorSection({ area.getX() + 332, area.getY(), 300, 108 }, false);
+    layoutModulatorSection({ area.getX() + 632, area.getY(), 300, 108 }, true);
 
-    auto oscCol = area.removeFromLeft(446);
+    // Lower Body (y = +108, h = 318):
+    auto body = area.withTrimmedTop(108);
+    layoutPlayColumn(body.removeFromLeft(332));
+
+    auto oscCol = body.removeFromLeft(428);
     const int oscH = oscCol.getHeight() / 2;
     layoutOscillatorSection(oscCol.removeFromTop(oscH), false);
     layoutOscillatorSection(oscCol, true);
 
-    layoutProcessingAndOut(area);
+    layoutProcessingAndOut(body);
 }
 
 void GraintableSynthEditor::ContentRoot::rebuildBackgroundCache()
@@ -677,50 +693,49 @@ void GraintableSynthEditor::ContentRoot::rebuildBackgroundCache()
     bgCache_ = juce::Image(juce::Image::ARGB, w, h, true);
     juce::Graphics g(bgCache_);
 
-    const float rackH = static_cast<float>(keyboardVisible_ ? (h - 62) : h);
+    const float rackH = static_cast<float>(keyboardVisible_ ? (h - 64) : h);
     g.fillAll(ui::Palette::rackChassis);
 
-    // Textured dark green-olive Rack Ears left (28px) & right (18px)
-    ui::fillTexturedPlate(g, { 0.0f, 0.0f, 28.0f, rackH }, ui::Palette::rackEar, ui::Palette::rackEarDark, 0.055f, 0x101u);
-    ui::fillTexturedPlate(g, { static_cast<float>(w - 18), 0.0f, 18.0f, rackH }, ui::Palette::rackEar, ui::Palette::rackEarDark, 0.055f, 0x202u);
+    // Textured dark green-olive Rack Ears & top/bottom rack bezel
+    ui::fillTexturedPlate(g, { 0.0f, 0.0f, static_cast<float>(w), rackH }, ui::Palette::rackEar, ui::Palette::rackEarDark, 0.055f, 0x101u);
 
     auto drawScrew = [&](float cx, float cy)
     {
         g.setColour(ui::Palette::lcdBg);
-        g.fillEllipse(cx - 4.8f, cy - 4.8f, 9.6f, 9.6f);
+        g.fillEllipse(cx - 4.5f, cy - 4.5f, 9.0f, 9.0f);
         g.setColour(ui::Palette::knobRing);
-        g.drawEllipse(cx - 4.3f, cy - 4.3f, 8.6f, 8.6f, 1.0f);
-        g.drawLine(cx - 2.8f, cy - 1.8f, cx + 2.8f, cy + 1.8f, 1.3f);
+        g.drawEllipse(cx - 4.0f, cy - 4.0f, 8.0f, 8.0f, 0.9f);
+        g.drawLine(cx - 2.5f, cy - 1.5f, cx + 2.5f, cy + 1.5f, 1.2f);
     };
-    drawScrew(10.0f, 16.0f);
-    drawScrew(static_cast<float>(w - 9), 16.0f);
-    drawScrew(10.0f, rackH - 16.0f);
-    drawScrew(static_cast<float>(w - 9), rackH - 16.0f);
+    drawScrew(9.0f, 14.0f);
+    drawScrew(static_cast<float>(w - 9), 14.0f);
+    drawScrew(9.0f, rackH - 14.0f);
+    drawScrew(static_cast<float>(w - 9), rackH - 14.0f);
 
     // Iconic worn cream-ivory tape label "MALSTROM 1" on left rack ear
     {
-        const auto tape = juce::Rectangle<float>(4.5f, rackH * 0.28f, 19.0f, rackH * 0.44f);
-        g.setColour(juce::Colours::black.withAlpha(0.42f));
-        g.fillRoundedRectangle(tape.translated(1.0f, 1.5f), 2.5f);
+        const auto tape = juce::Rectangle<float>(4.0f, rackH * 0.27f, 16.5f, rackH * 0.46f);
+        g.setColour(juce::Colours::black.withAlpha(0.45f));
+        g.fillRoundedRectangle(tape.translated(1.0f, 1.5f), 2.0f);
         ui::fillTexturedPlate(g, tape, ui::Palette::tapeCream, ui::Palette::tapeCream.darker(0.08f), 0.03f, 0x55au);
         g.setColour(ui::Palette::borderDark);
-        g.drawRoundedRectangle(tape, 2.0f, 0.8f);
+        g.drawRoundedRectangle(tape, 1.8f, 0.8f);
 
         juce::Graphics::ScopedSaveState ss(g);
         const float cx = tape.getCentreX();
         const float cy = tape.getCentreY();
         g.addTransform(juce::AffineTransform::rotation(-juce::MathConstants<float>::halfPi, cx, cy));
         g.setColour(ui::Palette::labelDark);
-        g.setFont(juce::FontOptions(10.2f, juce::Font::bold));
-        g.drawText("MALSTROM 1", static_cast<int>(cx - 75), static_cast<int>(cy - 9), 150, 18, juce::Justification::centred);
+        g.setFont(juce::FontOptions(9.8f, juce::Font::bold));
+        g.drawText("MALSTROM 1", static_cast<int>(cx - 75), static_cast<int>(cy - 8), 150, 16, juce::Justification::centred);
     }
 
     // Textured brushed sage-olive main hardware faceplate
-    const auto plate = juce::Rectangle<float>(28.0f, 5.0f, static_cast<float>(w - 46), rackH - 10.0f);
+    const auto plate = juce::Rectangle<float>(24.0f, 6.0f, static_cast<float>(w - 42), rackH - 14.0f);
     ui::fillTexturedPlate(g, plate, ui::Palette::faceplateTop, ui::Palette::faceplateBottom, 0.045f, 0x7712u);
     ui::drawBevelGroove(g, plate, false);
 
-    // Module outlines & vertical dark olive-green strips
+    // Module borders & 16px dark olive-green vertical title strips
     auto drawModule = [&](juce::Rectangle<int> r, const juce::String& title, bool hasPowerBtn)
     {
         if (r.isEmpty()) return;
@@ -732,19 +747,19 @@ void GraintableSynthEditor::ContentRoot::rebuildBackgroundCache()
 
         if (title.isNotEmpty())
         {
-            const auto strip = rf.withWidth(18.0f);
+            const auto strip = rf.withWidth(16.0f);
             ui::fillTexturedPlate(g, strip, ui::Palette::stripGreen, ui::Palette::stripGreenDark, 0.03f, 0x3311u);
             g.setColour(ui::Palette::borderDark);
-            g.drawVerticalLine(r.getX() + 18, rf.getY(), rf.getBottom());
+            g.drawVerticalLine(r.getX() + 16, rf.getY(), rf.getBottom());
 
             juce::Graphics::ScopedSaveState ss(g);
-            const float topOff = hasPowerBtn ? 20.0f : 4.0f;
+            const float topOff = hasPowerBtn ? 18.0f : 4.0f;
             const auto textZone = strip.withTrimmedTop(topOff);
             const float cx = textZone.getCentreX();
             const float cy = textZone.getCentreY();
             g.addTransform(juce::AffineTransform::rotation(-juce::MathConstants<float>::halfPi, cx, cy));
             g.setColour(ui::Palette::labelLight);
-            g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
+            g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
             g.drawText(title, static_cast<int>(cx - textZone.getHeight() * 0.5f),
                        static_cast<int>(cy - 8), static_cast<int>(textZone.getHeight()), 16,
                        juce::Justification::centred);
@@ -762,14 +777,37 @@ void GraintableSynthEditor::ContentRoot::rebuildBackgroundCache()
     drawModule(rectFltB_, "FILTER B", true);
     drawModule(rectOut_, "", false);
 
-    // Recessed dark forest-green hardware wells (ADSR, MOD LCD pods, FILTER ENV, Filter res/freq pods)
-    auto drawGreenWell = [&](juce::Rectangle<int> r, float corner = 3.0f)
+    // Forest-green framing ribs & pale sage capsule pockets inside Play/Velocity/ModWheel (matching IMAGEN 1!)
+    {
+        g.setColour(ui::Palette::stripGreen.withAlpha(0.85f));
+        g.fillRect(rectPlayLeft_.getRight() + 1, rectPlay_.getY() + 2, 3, rectPlay_.getHeight() - 4);
+        g.fillRect(rectVelBox_.getX(), rectVelBox_.getY() - 2, rectVelBox_.getWidth(), 3);
+        g.fillRect(rectMWBox_.getX(), rectMWBox_.getY() - 2, rectMWBox_.getWidth(), 3);
+
+        for (const auto& pocket : { rectVelPocket1_, rectMWPocket1_ })
+        {
+            if (pocket.isEmpty()) continue;
+            const auto pf = pocket.toFloat();
+            g.setColour(ui::Palette::borderLight.withAlpha(0.45f));
+            g.fillRoundedRectangle(pf, pf.getHeight() * 0.48f);
+            g.setColour(ui::Palette::stripGreen.withAlpha(0.55f));
+            g.drawRoundedRectangle(pf, pf.getHeight() * 0.48f, 1.0f);
+        }
+
+        g.setColour(ui::Palette::labelDark);
+        g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
+        g.drawText("note on", rectPlay_.getX() + 216, rectPlay_.getY() + 6, 56, 16, juce::Justification::centredLeft);
+        g.drawText("VELOCITY",  rectVelBox_.getX(), rectVelBox_.getY() + 1, rectVelBox_.getWidth() - 4, 13, juce::Justification::centredRight);
+        g.drawText("MOD WHEEL", rectMWBox_.getX(),  rectMWBox_.getY() + 1,  rectMWBox_.getWidth() - 4,  13, juce::Justification::centredRight);
+    }
+
+    // Recessed dark forest-green hardware wells (square MOD LCDs, OSC ADSRs, FILTER ENV)
+    auto drawGreenWell = [&](juce::Rectangle<int> r)
     {
         if (r.isEmpty()) return;
         const auto rf = r.toFloat();
         ui::fillTexturedPlate(g, rf, ui::Palette::wellGreenTop, ui::Palette::wellGreenBot, 0.03f, 0x4482u);
         ui::drawBevelGroove(g, rf, true);
-        juce::ignoreUnused(corner);
     };
 
     drawGreenWell(rectModAWells_);
@@ -778,27 +816,20 @@ void GraintableSynthEditor::ContentRoot::rebuildBackgroundCache()
     drawGreenWell(rectOscBWells_);
     drawGreenWell(rectFEnvWell_);
 
-    // Recessed oval dark-green pods behind Res + Freq knobs in Filter A & Filter B
-    for (const auto& pod : { rectFltAPod_, rectFltBPod_ })
-    {
-        if (pod.isEmpty()) continue;
-        const auto pf = pod.toFloat();
-        g.setColour(ui::Palette::wellGreenBot);
-        g.fillRoundedRectangle(pf, pf.getHeight() * 0.45f);
-        g.setColour(ui::Palette::labelDark.withAlpha(0.7f));
-        g.drawRoundedRectangle(pf, pf.getHeight() * 0.45f, 1.0f);
-    }
+    // Authentic diagonal figure-8 dark forest-green pods behind Res + Freq in Filter A & Filter B
+    ui::drawDiagonalFilterPod(g, fltAResC_, fltAResR_, fltAFreqC_, fltAFreqR_);
+    ui::drawDiagonalFilterPod(g, fltBResC_, fltBResR_, fltBFreqC_, fltBFreqR_);
 
-    // Thick olive Shaper -> Filter A signal connector pipe
+    // Slanted olive connector funnel from SHAPER into lower FILTER A
     {
         const float px = static_cast<float>(rectPipe_.getX());
         const float pw = static_cast<float>(rectPipe_.getWidth());
         const float py = static_cast<float>(rectPipe_.getY() + 26);
         juce::Path pipe;
-        pipe.startNewSubPath(px, py - 10.0f);
-        pipe.lineTo(px + pw, py);
-        pipe.lineTo(px + pw, py + 40.0f);
-        pipe.lineTo(px, py + 50.0f);
+        pipe.startNewSubPath(px, py - 12.0f);
+        pipe.lineTo(px + pw, py + 4.0f);
+        pipe.lineTo(px + pw, py + 48.0f);
+        pipe.lineTo(px, py + 64.0f);
         pipe.closeSubPath();
         g.setColour(ui::Palette::stripGreen);
         g.fillPath(pipe);
@@ -806,25 +837,11 @@ void GraintableSynthEditor::ContentRoot::rebuildBackgroundCache()
         g.strokePath(pipe, juce::PathStrokeType(1.0f));
     }
 
-    // Play column etched dividers + VELOCITY / MOD WHEEL titles
-    {
-        g.setColour(ui::Palette::borderDark.withAlpha(0.75f));
-        g.drawHorizontalLine(rectVelBox_.getY(), static_cast<float>(rectVelBox_.getX()), static_cast<float>(rectVelBox_.getRight()));
-        g.drawHorizontalLine(rectMWBox_.getY(),  static_cast<float>(rectMWBox_.getX()),  static_cast<float>(rectMWBox_.getRight()));
-        g.drawVerticalLine(rectPlay_.getX() + 104, static_cast<float>(rectPlay_.getY() + 4), static_cast<float>(rectPlay_.getBottom() - 4));
-
-        g.setColour(ui::Palette::labelDark);
-        g.setFont(juce::FontOptions(9.2f, juce::Font::bold));
-        g.drawText("note on", rectPlay_.getX() + 216, rectPlay_.getY() + 8, 56, 16, juce::Justification::centredLeft);
-        g.drawText("VELOCITY",  rectVelBox_.getX(), rectVelBox_.getY() + 1, rectVelBox_.getWidth() - 4, 14, juce::Justification::centredRight);
-        g.drawText("MOD WHEEL", rectMWBox_.getX(),  rectMWBox_.getY() + 1,  rectMWBox_.getWidth() - 4,  14, juce::Justification::centredRight);
-    }
-
     // "index" silkscreen label centered under Osc A / Osc B horizontal index sliders
     g.setColour(ui::Palette::labelDark);
-    g.setFont(juce::FontOptions(9.2f, juce::Font::bold));
-    g.drawText("index", rectOscA_.getX() + 74, rectOscA_.getY() + 75, 180, 13, juce::Justification::centred);
-    g.drawText("index", rectOscB_.getX() + 74, rectOscB_.getY() + 75, 180, 13, juce::Justification::centred);
+    g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
+    g.drawText("index", rectOscA_.getX() + 72, rectOscA_.getY() + 68, 176, 12, juce::Justification::centred);
+    g.drawText("index", rectOscB_.getX() + 72, rectOscB_.getY() + 68, 176, 12, juce::Justification::centred);
 
     // Stereo meter dark housing in Output section
     if (!rectMeter_.isEmpty())
@@ -856,17 +873,17 @@ void GraintableSynthEditor::ContentRoot::paint(juce::Graphics& g)
     // Live "note on" amber LED beside legato
     {
         const float ledX = static_cast<float>(rectPlay_.getX() + 208);
-        const float ledY = static_cast<float>(rectPlay_.getY() + 16);
+        const float ledY = static_cast<float>(rectPlay_.getY() + 14);
         g.setColour(ui::Palette::labelDark);
-        g.fillEllipse(ledX - 4.0f, ledY - 4.0f, 8.0f, 8.0f);
+        g.fillEllipse(ledX - 3.8f, ledY - 3.8f, 7.6f, 7.6f);
         g.setColour(noteOnGlow_ > 0.05f ? ui::Palette::amberBright : ui::Palette::amberDim);
-        g.fillEllipse(ledX - 2.8f, ledY - 2.8f, 5.6f, 5.6f);
+        g.fillEllipse(ledX - 2.6f, ledY - 2.6f, 5.2f, 5.2f);
     }
 
-    // Live vertical segmented stereo LED bar meter in bottom-right Output section (matching reference!)
+    // Live vertical segmented stereo LED bar meter in bottom-right Output section
     if (!rectMeter_.isEmpty())
     {
-        const auto m = rectMeter_.toFloat().reduced(3.0f, 4.0f);
+        const auto m = rectMeter_.toFloat().reduced(2.5f, 4.0f);
         constexpr int numSegs = 12;
         const float segH = (m.getHeight() - static_cast<float>(numSegs - 1)) / static_cast<float>(numSegs);
         const float colW = (m.getWidth() - 2.0f) * 0.5f;
@@ -892,12 +909,12 @@ void GraintableSynthEditor::ContentRoot::paint(juce::Graphics& g)
     // Keyboard drawer octave readout when open
     if (keyboardVisible_ && !rectKeys_.isEmpty())
     {
-        const auto octLcd = juce::Rectangle<int>(rectKeys_.getX() + 6, rectKeys_.getY() + 4, 124, 22);
+        const auto octLcd = juce::Rectangle<int>(rectKeys_.getX() + 6, rectKeys_.getY() + 4, 118, 22);
         g.setColour(ui::Palette::lcdBg);
         g.fillRoundedRectangle(octLcd.toFloat(), 2.0f);
         g.setColour(ui::Palette::lcdGreen);
-        g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
-        g.drawText("KEYS: A-K | OCT C" + juce::String(qwertyOctave_), octLcd.reduced(4, 0), juce::Justification::centred);
+        g.setFont(juce::FontOptions(9.2f, juce::Font::bold));
+        g.drawText("KEYS: A-K | OCT C" + juce::String(qwertyOctave_), octLcd.reduced(3, 0), juce::Justification::centred);
     }
 }
 
@@ -914,7 +931,7 @@ GraintableSynthEditor::GraintableSynthEditor(GraintableSynthProcessor& proc)
     setWantsKeyboardFocus(true);
 
     constrainer_.setFixedAspectRatio(static_cast<double>(kBaseWidth) / static_cast<double>(kBaseHeight));
-    constrainer_.setSizeLimits(930, 338, 1860, 675);
+    constrainer_.setSizeLimits(891, 330, 1782, 660);
     setConstrainer(&constrainer_);
     setResizable(true, true);
     setSize(kBaseWidth, kBaseHeight);
@@ -944,9 +961,9 @@ void GraintableSynthEditor::setKeyboardVisible(bool visible)
 
     const int logicalH = visible ? kExpandedHeight : kBaseHeight;
     constrainer_.setFixedAspectRatio(static_cast<double>(kBaseWidth) / static_cast<double>(logicalH));
-    constrainer_.setSizeLimits(930, visible ? 387 : 338, 1860, visible ? 774 : 675);
+    constrainer_.setSizeLimits(891, visible ? 378 : 330, 1782, visible ? 756 : 660);
 
-    const int curW = std::max(930, getWidth());
+    const int curW = std::max(891, getWidth());
     const int newH = static_cast<int>(std::lround(static_cast<double>(curW) * static_cast<double>(logicalH) / static_cast<double>(kBaseWidth)));
     setSize(curW, newH);
 }

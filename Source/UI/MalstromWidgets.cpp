@@ -389,7 +389,7 @@ void ModCurveDisplay::mouseUp(const juce::MouseEvent& e)
 void ModCurveDisplay::resized()
 {
     auto area = getLocalBounds().reduced(1);
-    auto spinCol = area.removeFromRight(20).reduced(0, 6);
+    auto spinCol = area.removeFromRight(19).reduced(0, 4);
     const int halfH = spinCol.getHeight() / 2;
     prevBtn_.setBounds(spinCol.removeFromTop(halfH).reduced(0, 1));
     nextBtn_.setBounds(spinCol.reduced(0, 1));
@@ -397,7 +397,7 @@ void ModCurveDisplay::resized()
 
 void ModCurveDisplay::paint(juce::Graphics& g)
 {
-    const auto lcdRect = getLocalBounds().toFloat().withTrimmedRight(24.0f).reduced(1.0f);
+    const auto lcdRect = getLocalBounds().toFloat().withTrimmedRight(22.0f).reduced(1.0f);
     g.setColour(Palette::lcdBg);
     g.fillRoundedRectangle(lcdRect, 2.0f);
     drawBevelGroove(g, lcdRect, true);
@@ -408,7 +408,7 @@ void ModCurveDisplay::paint(juce::Graphics& g)
                               0, static_cast<int>(dsp::ModCurve::NumCurves) - 1);
     const auto curve = static_cast<dsp::ModCurve>(curveIdx);
 
-    const auto waveRect = lcdRect.reduced(5.0f, 5.0f);
+    const auto waveRect = lcdRect.reduced(4.0f, 4.0f);
     g.setColour(Palette::lcdGrid);
     g.drawHorizontalLine(static_cast<int>(waveRect.getCentreY()), waveRect.getX(), waveRect.getRight());
     g.drawVerticalLine(static_cast<int>(waveRect.getCentreX()), waveRect.getY(), waveRect.getBottom());
@@ -420,18 +420,12 @@ void ModCurveDisplay::paint(juce::Graphics& g)
         const float t = static_cast<float>(i) / static_cast<float>(pts - 1);
         const float yNorm = dsp::Modulator::evaluateStaticCurve(curve, t);
         const float x = waveRect.getX() + t * waveRect.getWidth();
-        const float y = waveRect.getCentreY() - yNorm * (waveRect.getHeight() * 0.45f);
+        const float y = waveRect.getCentreY() - yNorm * (waveRect.getHeight() * 0.44f);
         if (i == 0) p.startNewSubPath(x, y);
         else        p.lineTo(x, y);
     }
     g.setColour(Palette::lcdGreen);
-    g.strokePath(p, juce::PathStrokeType(1.4f));
-
-    g.setColour(Palette::lcdGreenDim.brighter(0.35f));
-    g.setFont(juce::FontOptions(7.8f, juce::Font::bold));
-    g.drawFittedText(dsp::Modulator::getCurveName(curve),
-                     lcdRect.toNearestInt().removeFromBottom(11).reduced(3, 0),
-                     juce::Justification::centredRight, 1);
+    g.strokePath(p, juce::PathStrokeType(1.35f));
 }
 
 // ==============================================================================
@@ -489,14 +483,14 @@ void ModeSelectorLEDGroup::setModeIndex(int idx)
 void ModeSelectorLEDGroup::resized()
 {
     auto area = getLocalBounds();
-    cycleBtn_.setBounds(area.removeFromBottom(25).withWidth(std::min(area.getWidth(), 40)));
+    cycleBtn_.setBounds(area.removeFromBottom(23).withWidth(std::min(area.getWidth(), 38)));
     area.removeFromBottom(2);
 
     itemRects_.clear();
     if (modeNames_.isEmpty())
         return;
 
-    const int rowH = std::max(12, area.getHeight() / modeNames_.size());
+    const int rowH = std::max(11, std::min(14, area.getHeight() / modeNames_.size()));
     for (int i = 0; i < modeNames_.size(); ++i)
         itemRects_.push_back(area.removeFromTop(rowH));
 }
@@ -1008,20 +1002,19 @@ void PresetBar::loadPresetDialog()
 
 void PresetBar::resized()
 {
-    auto area = getLocalBounds().reduced(10, 6);
+    auto area = getLocalBounds().reduced(10, 5);
 
-    // Compact INIT + KEYS controls at top-right of moss header
-    auto topStrip = area.removeFromTop(68);
-    auto rightUtil = topStrip.removeFromRight(42);
-    keysBtn_.setBounds(rightUtil.removeFromTop(27).reduced(2, 0));
-    rightUtil.removeFromTop(4);
-    initBtn_.setBounds(rightUtil.removeFromTop(18).reduced(2, 0));
+    // Compact discreet keys + INIT on far top-right so centered Malström wordmark dominates like IMAGEN 1
+    auto rightUtil = juce::Rectangle<int>(getWidth() - 40, 5, 34, 48);
+    keysBtn_.setBounds(rightUtil.removeFromTop(26).reduced(1, 0));
+    rightUtil.removeFromTop(3);
+    initBtn_.setBounds(rightUtil.removeFromTop(16).reduced(1, 0));
 
-    area.removeFromTop(8);
-    auto patchRow = area.removeFromTop(26);
-    saveBtn_.setBounds(patchRow.removeFromRight(24).reduced(1));
-    loadBtn_.setBounds(patchRow.removeFromRight(24).reduced(1));
-    auto stepCol = patchRow.removeFromRight(22).reduced(1, 0);
+    area.removeFromTop(64);
+    auto patchRow = area.removeFromTop(24).withTrimmedLeft(18);
+    saveBtn_.setBounds(patchRow.removeFromRight(22).reduced(1));
+    loadBtn_.setBounds(patchRow.removeFromRight(22).reduced(1));
+    auto stepCol = patchRow.removeFromRight(20).reduced(1, 0);
     const int halfH = stepCol.getHeight() / 2;
     prevBtn_.setBounds(stepCol.removeFromTop(halfH).reduced(0, 1));
     nextBtn_.setBounds(stepCol.reduced(0, 1));
@@ -1033,16 +1026,15 @@ void PresetBar::paint(juce::Graphics& g)
 {
     const auto b = getLocalBounds().toFloat();
     fillTexturedPlate(g, b, Palette::headerGreenTop, Palette::headerGreenBot, 0.045f, 0x9123a4u);
-    drawBevelGroove(g, b, false);
 
-    // Bespoke Gothic Malström brand mark + subtitle
-    const auto logoZone = juce::Rectangle<float>(12.0f, 6.0f, static_cast<float>(getWidth()) - 64.0f, 48.0f);
+    // Bespoke Gothic Malström brand mark + subtitle centered across plaque
+    const auto logoZone = juce::Rectangle<float>(26.0f, 5.0f, static_cast<float>(getWidth()) - 72.0f, 44.0f);
     drawGothicMalstromLogo(g, logoZone);
 
     g.setColour(Palette::labelLight.withAlpha(0.92f));
-    g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
+    g.setFont(juce::FontOptions(8.8f, juce::Font::bold));
     g.drawText("G R A I N T A B L E   S Y N T H E S I Z E R",
-               12, 54, getWidth() - 64, 14, juce::Justification::centred);
+               26, 49, getWidth() - 72, 13, juce::Justification::centred);
 }
 
 } // namespace graintable::ui

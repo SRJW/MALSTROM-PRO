@@ -17,9 +17,9 @@ class GraintableSynthEditor final : public juce::AudioProcessorEditor,
                                     private juce::Timer
 {
 public:
-    static constexpr int kBaseWidth = 1240;
-    static constexpr int kBaseHeight = 450;
-    static constexpr int kExpandedHeight = 516;
+    static constexpr int kBaseWidth = 1188;
+    static constexpr int kBaseHeight = 440;
+    static constexpr int kExpandedHeight = 504;
 
     explicit GraintableSynthEditor(GraintableSynthProcessor& processor);
     ~GraintableSynthEditor() override;
@@ -130,10 +130,12 @@ private:
         juce::MidiKeyboardComponent keyboardComp_;
 
         // Stored panel & green-well bounds for cached textured rack painting
-        juce::Rectangle<int> rectPlay_, rectVelBox_, rectMWBox_, rectOscA_, rectOscB_, rectModA_, rectModB_;
+        juce::Rectangle<int> rectPlay_, rectPlayLeft_, rectVelBox_, rectMWBox_, rectVelPocket1_, rectMWPocket1_;
+        juce::Rectangle<int> rectOscA_, rectOscB_, rectModA_, rectModB_;
         juce::Rectangle<int> rectOscAWells_, rectOscBWells_, rectModAWells_, rectModBWells_, rectFEnvWell_;
         juce::Rectangle<int> rectShaper_, rectPipe_, rectRoute_, rectBridge_, rectFltA_, rectFEnv_, rectFltB_, rectOut_, rectMeter_, rectKeys_;
-        juce::Rectangle<int> rectFltAPod_, rectFltBPod_;
+        juce::Point<float> fltAResC_, fltAFreqC_, fltBResC_, fltBFreqC_;
+        float fltAResR_ = 12.0f, fltAFreqR_ = 17.0f, fltBResR_ = 12.0f, fltBFreqR_ = 17.0f;
 
         juce::Image bgCache_;
         bool bgDirty_ = true;

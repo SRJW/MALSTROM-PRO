@@ -70,6 +70,41 @@ void drawBevelGroove(juce::Graphics& g, juce::Rectangle<float> r, bool recessed)
     g.drawVerticalLine(static_cast<int>(r.getRight() - 1.0f), r.getY(), r.getBottom());
 }
 
+void drawDiagonalFilterPod(juce::Graphics& g,
+                           juce::Point<float> resCentre, float resRadius,
+                           juce::Point<float> freqCentre, float freqRadius)
+{
+    // Authentic Malström diagonal figure-8 forest-green pod hugging res (small) and freq (large)
+    const float r1 = resRadius + 6.0f;
+    const float r2 = freqRadius + 7.0f;
+    const float dx = freqCentre.x - resCentre.x;
+    const float dy = freqCentre.y - resCentre.y;
+    const float dist = std::max(1.0f, std::hypot(dx, dy));
+    const float nx = -dy / dist;
+    const float ny = dx / dist;
+
+    juce::Path pod;
+    pod.addEllipse(resCentre.x - r1, resCentre.y - r1, r1 * 2.0f, r1 * 2.0f);
+    pod.addEllipse(freqCentre.x - r2, freqCentre.y - r2, r2 * 2.0f, r2 * 2.0f);
+
+    juce::Path bridge;
+    bridge.startNewSubPath(resCentre.x + nx * (r1 * 0.88f), resCentre.y + ny * (r1 * 0.88f));
+    bridge.lineTo(freqCentre.x + nx * (r2 * 0.88f), freqCentre.y + ny * (r2 * 0.88f));
+    bridge.lineTo(freqCentre.x - nx * (r2 * 0.88f), freqCentre.y - ny * (r2 * 0.88f));
+    bridge.lineTo(resCentre.x - nx * (r1 * 0.88f), resCentre.y - ny * (r1 * 0.88f));
+    bridge.closeSubPath();
+
+    g.setColour(Palette::wellGreenBot);
+    g.fillPath(pod);
+    g.fillPath(bridge);
+
+    g.setColour(Palette::borderLight.withAlpha(0.28f));
+    g.strokePath(pod, juce::PathStrokeType(1.0f));
+    g.setColour(Palette::labelDark.withAlpha(0.65f));
+    g.drawEllipse(resCentre.x - r1, resCentre.y - r1, r1 * 2.0f, r1 * 2.0f, 1.0f);
+    g.drawEllipse(freqCentre.x - r2, freqCentre.y - r2, r2 * 2.0f, r2 * 2.0f, 1.0f);
+}
+
 void drawGothicMalstromLogo(juce::Graphics& g, juce::Rectangle<float> bounds)
 {
     // Bespoke crisp blackletter/gothic vector wordmark "Malström" (100% original paths)
@@ -239,8 +274,8 @@ void MalstromLookAndFeel::drawRotarySlider(juce::Graphics& g,
                                            juce::Slider& slider)
 {
     const auto bounds = juce::Rectangle<float>(static_cast<float>(x), static_cast<float>(y),
-                                               static_cast<float>(width), static_cast<float>(height)).reduced(1.5f);
-    const float radius = std::min(bounds.getWidth(), bounds.getHeight()) * 0.37f;
+                                               static_cast<float>(width), static_cast<float>(height)).reduced(1.0f);
+    const float radius = std::min(bounds.getWidth(), bounds.getHeight()) * 0.34f;
     const auto centre = bounds.getCentre();
     const float angle = rotaryStartAngle + sliderPos * (rotaryEndAngle - rotaryStartAngle);
     const bool isBipolar = slider.getProperties().getWithDefault("bipolar", false);
@@ -252,25 +287,32 @@ void MalstromLookAndFeel::drawRotarySlider(juce::Graphics& g,
     else if (colorTag == 3) capCol = Palette::knobTeal;
     else if (colorTag == 4) capCol = Palette::knobDark;
 
-    // 11 crisp Malström hardware radial dots around perimeter
+    // Pale silkscreened dial scale ring + 11 crisp hardware dots (classic Malström look)
+    const float rDot = radius + 2.8f;
+    {
+        juce::Path scaleArc;
+        scaleArc.addCentredArc(centre.x, centre.y, rDot, rDot, 0.0f, rotaryStartAngle, rotaryEndAngle, true);
+        g.setColour(Palette::borderLight.withAlpha(0.55f));
+        g.strokePath(scaleArc, juce::PathStrokeType(1.1f));
+    }
+
     constexpr int numTicks = 11;
     for (int i = 0; i < numTicks; ++i)
     {
         const float t = static_cast<float>(i) / static_cast<float>(numTicks - 1);
         const float tickAngle = rotaryStartAngle + t * (rotaryEndAngle - rotaryStartAngle);
         const bool isCenter = (i == numTicks / 2);
-        const float rDot = radius + 3.2f;
         const float dx = centre.x + rDot * std::sin(tickAngle);
         const float dy = centre.y - rDot * std::cos(tickAngle);
-        const float dotSz = (isCenter && isBipolar) ? 2.6f : 1.9f;
+        const float dotSz = (isCenter && isBipolar) ? 2.4f : 1.7f;
 
-        g.setColour((isCenter && isBipolar) ? Palette::amberGlow.darker(0.15f) : Palette::labelDark.withAlpha(0.85f));
+        g.setColour((isCenter && isBipolar) ? Palette::amberGlow.darker(0.15f) : Palette::labelDark.withAlpha(0.90f));
         g.fillEllipse(dx - dotSz * 0.5f, dy - dotSz * 0.5f, dotSz, dotSz);
     }
 
     // Cast hardware shadow downward-right
-    g.setColour(juce::Colours::black.withAlpha(0.42f));
-    g.fillEllipse(centre.x - radius + 1.6f, centre.y - radius + 2.2f, radius * 2.0f, radius * 2.0f);
+    g.setColour(juce::Colours::black.withAlpha(0.45f));
+    g.fillEllipse(centre.x - radius + 1.4f, centre.y - radius + 1.9f, radius * 2.0f, radius * 2.0f);
 
     // Machined dark scalloped skirt
     const auto knobArea = juce::Rectangle<float>(centre.x - radius, centre.y - radius,
@@ -359,11 +401,20 @@ void MalstromLookAndFeel::drawLinearSlider(juce::Graphics& g,
     }
     else
     {
-        // Horizontal "index" slider sitting inside recessed dark green trough
+        // Horizontal "index" slider sitting inside rounded green trough with diagonal hatch pattern
         const float cy = bounds.getCentreY();
-        const auto well = bounds.reduced(2.0f, 4.0f);
+        const auto well = bounds.reduced(2.0f, 3.0f);
         g.setColour(Palette::wellGreenBot);
-        g.fillRoundedRectangle(well, 3.0f);
+        g.fillRoundedRectangle(well, well.getHeight() * 0.45f);
+        {
+            juce::Graphics::ScopedSaveState ss(g);
+            juce::Path clipP;
+            clipP.addRoundedRectangle(well.reduced(1.0f), well.getHeight() * 0.42f);
+            g.reduceClipRegion(clipP);
+            g.setColour(Palette::wellGreenTop.brighter(0.18f).withAlpha(0.42f));
+            for (float hx = well.getX() - 16.0f; hx < well.getRight() + 16.0f; hx += 6.0f)
+                g.drawLine(hx, well.getBottom(), hx + 12.0f, well.getY(), 1.6f);
+        }
         drawBevelGroove(g, well, true);
 
         const float trackH = 4.0f;

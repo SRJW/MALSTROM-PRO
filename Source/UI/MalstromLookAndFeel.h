@@ -63,6 +63,10 @@ void fillTexturedPlate(juce::Graphics& g,
 
 void drawBevelGroove(juce::Graphics& g, juce::Rectangle<float> r, bool recessed = false);
 
+void drawDiagonalFilterPod(juce::Graphics& g,
+                           juce::Point<float> resCentre, float resRadius,
+                           juce::Point<float> freqCentre, float freqRadius);
+
 void drawGothicMalstromLogo(juce::Graphics& g, juce::Rectangle<float> bounds);
 
 class MalstromLookAndFeel final : public juce::LookAndFeel_V4
