@@ -317,12 +317,21 @@ void testEditorInstantiationScalingAndPainting()
                           || (c2.getAlpha() > 0 && (c2.getRed() > 0 || c2.getGreen() > 0 || c2.getBlue() > 0));
         check(painted, "Editor paints non-blank custom Malstrom-inspired interface");
 
-        // Test DPI/resolution resizing
-        editor->setSize(915, 458);
+        // Test DPI/resolution resizing (1240x450 aspect ratio) and collapsible keyboard toggle
+        if (auto* malEditor = dynamic_cast<graintable::GraintableSynthEditor*>(editor.get()))
+        {
+            malEditor->setKeyboardVisible(true);
+            check(malEditor->isKeyboardVisible() && malEditor->getHeight() == graintable::GraintableSynthEditor::kExpandedHeight,
+                  "Keyboard toggle expands editor drawer cleanly");
+            malEditor->setKeyboardVisible(false);
+            check(!malEditor->isKeyboardVisible() && malEditor->getHeight() == graintable::GraintableSynthEditor::kBaseHeight,
+                  "Keyboard toggle collapses editor back to authentic rack ratio");
+        }
+        editor->setSize(930, 338);
         editor->resized();
-        editor->setSize(1586, 793);
+        editor->setSize(1550, 563);
         editor->resized();
-        check(editor->getWidth() == 1586 && editor->getHeight() == 793,
+        check(editor->getWidth() == 1550 && editor->getHeight() == 563,
               "Editor scales cleanly across target resolutions");
     }
 
@@ -419,13 +428,16 @@ int main(int argc, char* argv[])
         return ok ? 0 : 1;
     }
 
-    if (argc == 3 && std::string(argv[1]) == "--render-ui")
+    if (argc == 3 && (std::string(argv[1]) == "--render-ui" || std::string(argv[1]) == "--render-ui-keys"))
     {
         graintable::GraintableSynthProcessor proc;
         proc.prepareToPlay(48000.0, 256);
         std::unique_ptr<juce::AudioProcessorEditor> editor(proc.createEditor());
-        editor->setSize(graintable::GraintableSynthEditor::kBaseWidth,
-                        graintable::GraintableSynthEditor::kBaseHeight);
+        if (auto* malEditor = dynamic_cast<graintable::GraintableSynthEditor*>(editor.get()))
+        {
+            if (std::string(argv[1]) == "--render-ui-keys")
+                malEditor->setKeyboardVisible(true);
+        }
         editor->resized();
         juce::Image img(juce::Image::ARGB, editor->getWidth(), editor->getHeight(), true, juce::SoftwareImageType());
         juce::Graphics g(img);

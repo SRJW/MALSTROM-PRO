@@ -9,6 +9,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -40,7 +41,8 @@ public:
     LabeledVerticalSlider(juce::AudioProcessorValueTreeState& apvts,
                           const char* paramId,
                           const juce::String& shortLabel,
-                          const juce::String& tooltipText);
+                          const juce::String& tooltipText,
+                          bool inGreenWell = false);
 
     void resized() override;
 
@@ -157,7 +159,7 @@ private:
     juce::AudioProcessorValueTreeState& apvts_;
     juce::String paramId_;
     juce::StringArray modeNames_;
-    juce::TextButton cycleBtn_ { "MODE" };
+    juce::TextButton cycleBtn_ { "mode" };
     std::vector<juce::Rectangle<int>> itemRects_;
 };
 
@@ -249,9 +251,10 @@ private:
 class PresetBar final : public juce::Component
 {
 public:
-    explicit PresetBar(GraintableSynthProcessor& processor);
+    PresetBar(GraintableSynthProcessor& processor,
+              std::function<void(bool)> onToggleKeyboard);
 
-    void updateTelemetry(const TelemetrySnapshot& snap);
+    void setKeyboardToggleState(bool visible);
     void refreshDisplay();
     void paint(juce::Graphics& g) override;
     void resized() override;
@@ -262,16 +265,15 @@ private:
     void loadPresetDialog();
 
     GraintableSynthProcessor& processor_;
-    juce::TextButton prevBtn_ { "<" };
-    juce::TextButton nextBtn_ { ">" };
+    std::function<void(bool)> onToggleKeyboard_;
+    juce::TextButton prevBtn_ { "^" };
+    juce::TextButton nextBtn_ { "v" };
     juce::TextButton presetMenuBtn_ { "Init Graintable" };
     juce::TextButton initBtn_ { "INIT" };
-    juce::TextButton saveBtn_ { "SAVE" };
-    juce::TextButton loadBtn_ { "LOAD" };
+    juce::TextButton loadBtn_ { "" };
+    juce::TextButton saveBtn_ { "" };
+    juce::ToggleButton keysBtn_ { "keys" };
 
-    TelemetrySnapshot lastTelemetry_ {};
-    std::uint64_t lastMidiSeen_ = 0;
-    float midiLedGlow_ = 0.0f;
     std::unique_ptr<juce::FileChooser> fileChooser_;
 };
 

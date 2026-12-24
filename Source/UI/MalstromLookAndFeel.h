@@ -7,46 +7,63 @@ namespace graintable::ui
 
 namespace Palette
 {
-    // Faithful Reason Malström industrial sage-green & olive metallic hardware palette
-    inline const juce::Colour rackChassis     { 0xff1d221c };
-    inline const juce::Colour rackEar         { 0xff323b30 };
-    inline const juce::Colour headerGreenTop  { 0xff52753f };
-    inline const juce::Colour headerGreenBot  { 0xff3a572c };
-    inline const juce::Colour faceplateTop    { 0xffc8d1bc };
-    inline const juce::Colour faceplateBottom { 0xffaeb9a0 };
-    inline const juce::Colour stripGreen      { 0xff425834 };
-    inline const juce::Colour stripGreenDark  { 0xff2f4224 };
-    inline const juce::Colour panelDark       { 0xff2c3a25 };
-    inline const juce::Colour panelMid        { 0xffbcc6b0 };
-    inline const juce::Colour panelInset      { 0xffaeb8a0 };
-    inline const juce::Colour borderDark      { 0xff4c5942 };
-    inline const juce::Colour borderLight     { 0xffe4eadb };
+    // Faithful classic Malström hardware palette (olive-sage brushed metal + forest green wells)
+    inline const juce::Colour rackChassis     { 0xff192018 };
+    inline const juce::Colour rackEar         { 0xff3b582e };
+    inline const juce::Colour rackEarDark     { 0xff293e20 };
+    inline const juce::Colour headerGreenTop  { 0xff497136 };
+    inline const juce::Colour headerGreenBot  { 0xff345526 };
+    inline const juce::Colour faceplateTop    { 0xffbcc8ae };
+    inline const juce::Colour faceplateBottom { 0xffa6b398 };
+    inline const juce::Colour wellGreenTop    { 0xff375b2b };
+    inline const juce::Colour wellGreenBot    { 0xff294620 };
+    inline const juce::Colour stripGreen      { 0xff446534 };
+    inline const juce::Colour stripGreenDark  { 0xff304a24 };
+    inline const juce::Colour panelDark       { 0xff2a3c23 };
+    inline const juce::Colour panelMid        { 0xffb8c4aa };
+    inline const juce::Colour panelInset      { 0xffaab79d };
+    inline const juce::Colour tapeCream       { 0xffeae5d0 };
+    inline const juce::Colour borderDark      { 0xff46563c };
+    inline const juce::Colour borderLight     { 0xffe4ebd9 };
 
-    inline const juce::Colour lcdBg           { 0xff13220f };
-    inline const juce::Colour lcdGrid         { 0xff26401d };
-    inline const juce::Colour lcdGreen        { 0xffb8f248 };
-    inline const juce::Colour lcdGreenDim     { 0xff588224 };
-    inline const juce::Colour amberBright     { 0xfff5bd2a };
+    inline const juce::Colour lcdBg           { 0xff111c0d };
+    inline const juce::Colour lcdGrid         { 0xff233a1a };
+    inline const juce::Colour lcdGreen        { 0xff9de332 };
+    inline const juce::Colour lcdGreenDim     { 0xff4d7a1d };
+    inline const juce::Colour amberBright     { 0xfff4be2a };
     inline const juce::Colour amberGlow       { 0xffe29012 };
-    inline const juce::Colour amberDim        { 0xff4d4228 };
+    inline const juce::Colour amberDim        { 0xff4a4126 };
     inline const juce::Colour ledRed          { 0xffff4526 };
     inline const juce::Colour ledGreen        { 0xff8ae638 };
 
-    inline const juce::Colour silverBtnTop    { 0xffe2e6da };
-    inline const juce::Colour silverBtnBot    { 0xffb8c0ae };
+    inline const juce::Colour silverBtnTop    { 0xffdbe0d4 };
+    inline const juce::Colour silverBtnBot    { 0xffacb5a2 };
 
-    // Iconic 4 hardware dial colors of Malström
-    inline const juce::Colour knobCream       { 0xffe0e2d6 };
-    inline const juce::Colour knobYellow      { 0xffdad036 };
-    inline const juce::Colour knobLime        { 0xffcad836 };
-    inline const juce::Colour knobTeal        { 0xff68a2b8 };
+    // Hardware rotary knob color palette (Cream, Yellow, Lime, Teal-Blue, Dark Charcoal)
+    inline const juce::Colour knobCream       { 0xffe4e6dc };
+    inline const juce::Colour knobYellow      { 0xffe2d32e };
+    inline const juce::Colour knobLime        { 0xffc6d432 };
+    inline const juce::Colour knobTeal        { 0xff529ab8 };
+    inline const juce::Colour knobDark        { 0xff383e36 };
 
-    inline const juce::Colour labelDark       { 0xff1b2416 };
-    inline const juce::Colour labelLight      { 0xfff0f4e8 };
-    inline const juce::Colour labelMuted      { 0xff46523e };
-    inline const juce::Colour knobBody        { 0xff2b302a };
-    inline const juce::Colour knobRing        { 0xff7b8472 };
+    inline const juce::Colour labelDark       { 0xff192214 };
+    inline const juce::Colour labelLight      { 0xfff1f5ea };
+    inline const juce::Colour labelMuted      { 0xff46543d };
+    inline const juce::Colour knobBody        { 0xff272d25 };
+    inline const juce::Colour knobRing        { 0xff7b8572 };
 } // namespace Palette
+
+// Shared procedural brushed metallic texture & 3D hardware bevel helpers
+void fillTexturedPlate(juce::Graphics& g,
+                       juce::Rectangle<float> area,
+                       juce::Colour topCol,
+                       juce::Colour botCol,
+                       float noiseStrength = 0.035f,
+                       std::uint32_t seed = 0x51a7e1u);
+
+void drawBevelGroove(juce::Graphics& g, juce::Rectangle<float> r, bool recessed = false);
+
+void drawGothicMalstromLogo(juce::Graphics& g, juce::Rectangle<float> bounds);
 
 class MalstromLookAndFeel final : public juce::LookAndFeel_V4
 {

@@ -17,36 +17,45 @@ class GraintableSynthEditor final : public juce::AudioProcessorEditor,
                                     private juce::Timer
 {
 public:
-    static constexpr int kBaseWidth = 1220;
-    static constexpr int kBaseHeight = 610;
+    static constexpr int kBaseWidth = 1240;
+    static constexpr int kBaseHeight = 450;
+    static constexpr int kExpandedHeight = 516;
 
     explicit GraintableSynthEditor(GraintableSynthProcessor& processor);
     ~GraintableSynthEditor() override;
 
+    void setKeyboardVisible(bool visible);
+    [[nodiscard]] bool isKeyboardVisible() const noexcept { return keyboardVisible_; }
+
     void paint(juce::Graphics& g) override;
     void resized() override;
     bool keyPressed(const juce::KeyPress& key) override;
+    bool keyStateChanged(bool isKeyDown) override;
 
 private:
     class ContentRoot final : public juce::Component
     {
     public:
-        explicit ContentRoot(GraintableSynthProcessor& proc);
+        explicit ContentRoot(GraintableSynthProcessor& proc,
+                             std::function<void(bool)> onToggleKeyboard);
         void paint(juce::Graphics& g) override;
         void resized() override;
         void timerUpdate(const TelemetrySnapshot& snap);
+        void setKeyboardVisible(bool visible);
 
     private:
+        void rebuildBackgroundCache();
         void layoutOscillatorSection(juce::Rectangle<int> bounds, bool isOscB);
         void layoutModulatorSection(juce::Rectangle<int> bounds, bool isModB);
         void layoutPlayColumn(juce::Rectangle<int> bounds);
-        void layoutProcessingColumn(juce::Rectangle<int> bounds);
-        void layoutRightColumn(juce::Rectangle<int> bounds);
+        void layoutProcessingAndOut(juce::Rectangle<int> bounds);
+        void layoutFilterEnv(juce::Rectangle<int> bounds);
         void shiftQwertyOctave(int delta);
         friend class GraintableSynthEditor;
 
         GraintableSynthProcessor& processor_;
         juce::AudioProcessorValueTreeState& apvts_;
+        bool keyboardVisible_ = false;
 
         ui::PresetBar presetBar_;
 
@@ -59,6 +68,8 @@ private:
         ui::PitchModWheelControl modWheel_;
         std::uint32_t lastMidiSeen_ = 0;
         float noteOnGlow_ = 0.0f;
+        float peakLeft_ = 0.0f;
+        float peakRight_ = 0.0f;
 
         std::unique_ptr<ui::LabeledKnob> kVelLvlA_, kVelLvlB_, kVelFEnv_, kVelAtk_, kVelShift_, kVelMod_;
         ui::ThreeWayABSwitch swVelTarget_;
@@ -112,15 +123,20 @@ private:
         // Output
         std::unique_ptr<ui::LabeledKnob> kMasterSpread_, kMasterVol_;
 
-        // Interactive On-Screen & QWERTY Keyboard strip
+        // Collapsible Interactive On-Screen & QWERTY Keyboard strip
         juce::TextButton octDownBtn_ { "OCT -" };
         juce::TextButton octUpBtn_ { "OCT +" };
-        int qwertyOctave_ = 4; // C4 = Middle C (60)
+        int qwertyOctave_ = 4;
         juce::MidiKeyboardComponent keyboardComp_;
 
-        // Stored panel bounds for authentic Malström painted strips & etched grooves
+        // Stored panel & green-well bounds for cached textured rack painting
         juce::Rectangle<int> rectPlay_, rectVelBox_, rectMWBox_, rectOscA_, rectOscB_, rectModA_, rectModB_;
-        juce::Rectangle<int> rectShaper_, rectPipe_, rectRoute_, rectBridge_, rectFltA_, rectFEnv_, rectFltB_, rectOut_, rectKeys_;
+        juce::Rectangle<int> rectOscAWells_, rectOscBWells_, rectModAWells_, rectModBWells_, rectFEnvWell_;
+        juce::Rectangle<int> rectShaper_, rectPipe_, rectRoute_, rectBridge_, rectFltA_, rectFEnv_, rectFltB_, rectOut_, rectMeter_, rectKeys_;
+        juce::Rectangle<int> rectFltAPod_, rectFltBPod_;
+
+        juce::Image bgCache_;
+        bool bgDirty_ = true;
     };
 
     void timerCallback() override;
@@ -128,6 +144,7 @@ private:
     GraintableSynthProcessor& processor_;
     ui::MalstromLookAndFeel lookAndFeel_;
     ContentRoot contentRoot_;
+    bool keyboardVisible_ = false;
     juce::TooltipWindow tooltipWindow_ { this, 450 };
     juce::ComponentBoundsConstrainer constrainer_;
 
