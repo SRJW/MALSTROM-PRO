@@ -36,9 +36,9 @@
     "play_legato": 1.0,
     "play_polyphony": 1.0,
     "play_porta": 0.045000001788139,
+    "route_fltBToA": 1.0,
     "route_oscAToA": 1.0,
-    "route_oscBToA": 1.0,
-    "route_oscBToB": 0.0,
+    "route_oscBToB": 1.0,
     "shaper_amt": 0.479999989271164,
     "shaper_mode": 1.0,
     "shaper_on": 1.0

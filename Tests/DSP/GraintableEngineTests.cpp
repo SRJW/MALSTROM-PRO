@@ -89,10 +89,18 @@ float computeSpectralBrightness(const std::vector<float>& buf)
 void testFactoryLibrary()
 {
     GraintableLibrary lib;
-    check(lib.size() >= 30, "Factory library contains 30+ original Graintables");
+    check(lib.size() >= 48, "Factory library contains 48+ original Graintables");
+    check(lib.findTableIndexById("analog_square") >= 16, "Factory library includes Square synth Graintable");
     check(lib.findTableIndexById("analog_square_x4") >= 16, "Factory library includes Square*4 synth Graintable");
+    check(lib.findTableIndexById("analog_square_x16") >= 16, "Factory library includes Square*16 synth Graintable");
     check(lib.findTableIndexById("analog_sawtooth_x4") >= 16, "Factory library includes Sawtooth*4 synth Graintable");
-    check(lib.findTableIndexById("digital_hard_sync") >= 16, "Factory library includes Hard Sync synth Graintable");
+    check(lib.findTableIndexById("analog_sawtooth_x16") >= 16, "Factory library includes Sawtooth*16 synth Graintable");
+    check(lib.findTableIndexById("digital_vswaves") >= 16, "Factory library includes VSWaves synth Graintable");
+    check(lib.findTableIndexById("tex_sweeper") >= 36, "Factory library includes Sweeper Graintable");
+    check(lib.findTableIndexById("org_didgeridoo") >= 36, "Factory library includes Didgeridoo Graintable");
+    check(lib.findTableIndexById("dig_vocoder_pulse") >= 36, "Factory library includes Vocoder Pulse Graintable");
+    check(lib.findTableIndexById("voc_tibetan_throat") >= 36, "Factory library includes Tibetan Throat Graintable");
+    check(static_cast<int>(ModCurve::NumCurves) >= 24, "Modulator supports 24+ Malstrom curve shapes");
 
     bool categoriesSeen[8] {};
     bool allValid = true;

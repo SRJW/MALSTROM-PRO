@@ -1,0 +1,30 @@
+{
+  "format": "GraintableSynthPreset",
+  "version": 1,
+  "name": "Vocoder Pulse Lead",
+  "category": "Lead",
+  "author": "Graintable Factory",
+  "parameters": {
+    "fltA_freq": 1650.0,
+    "fltA_kbd": 1.0,
+    "fltA_mode": 1.0,
+    "fltA_on": 1.0,
+    "fltA_res": 0.519999980926514,
+    "master_spread": 0.620000004768372,
+    "modA_curve": 17.0,
+    "modA_index": 0.5,
+    "modA_on": 1.0,
+    "modA_rate": 0.666666686534882,
+    "modA_shift": 0.449999988079071,
+    "modA_sync": 1.0,
+    "oscA_index": 16.0,
+    "oscA_motion": 0.579999983310699,
+    "oscA_on": 1.0,
+    "oscA_shift": 0.140000000596046,
+    "oscA_table": 42.0,
+    "oscB_oct": -1.0,
+    "oscB_on": 1.0,
+    "oscB_table": 30.0,
+    "oscB_vol": 0.519999980926514
+  }
+}

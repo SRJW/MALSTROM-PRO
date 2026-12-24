@@ -24,9 +24,9 @@
     "oscB_table": 13.0,
     "oscB_vol": 0.75,
     "play_polyphony": 1.0,
+    "route_fltBToA": 1.0,
     "route_oscAToA": 1.0,
-    "route_oscBToA": 1.0,
-    "route_oscBToB": 0.0,
+    "route_oscBToB": 1.0,
     "shaper_amt": 0.25,
     "shaper_mode": 2.0,
     "shaper_on": 1.0

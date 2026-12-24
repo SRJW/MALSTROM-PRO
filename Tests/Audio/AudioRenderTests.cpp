@@ -318,11 +318,11 @@ void testEditorInstantiationScalingAndPainting()
         check(painted, "Editor paints non-blank custom Malstrom-inspired interface");
 
         // Test DPI/resolution resizing
-        editor->setSize(900, 555);
+        editor->setSize(915, 458);
         editor->resized();
-        editor->setSize(1560, 962);
+        editor->setSize(1586, 793);
         editor->resized();
-        check(editor->getWidth() == 1560 && editor->getHeight() == 962,
+        check(editor->getWidth() == 1586 && editor->getHeight() == 793,
               "Editor scales cleanly across target resolutions");
     }
 

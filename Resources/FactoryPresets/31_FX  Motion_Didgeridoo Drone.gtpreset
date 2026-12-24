@@ -1,0 +1,32 @@
+{
+  "format": "GraintableSynthPreset",
+  "version": 1,
+  "name": "Didgeridoo Drone",
+  "category": "FX / Motion",
+  "author": "Graintable Factory",
+  "parameters": {
+    "fltA_freq": 420.0,
+    "fltA_mode": 2.0,
+    "fltA_on": 1.0,
+    "fltA_res": 0.479999989271164,
+    "master_spread": 0.449999988079071,
+    "modA_curve": 6.0,
+    "modA_index": 0.349999994039536,
+    "modA_on": 1.0,
+    "modA_rate": 0.319999992847443,
+    "modA_shift": 0.280000001192093,
+    "oscA_index": 18.0,
+    "oscA_motion": 0.540000021457672,
+    "oscA_oct": -1.0,
+    "oscA_on": 1.0,
+    "oscA_table": 37.0,
+    "oscB_motion": 0.400000005960464,
+    "oscB_oct": -1.0,
+    "oscB_on": 1.0,
+    "oscB_table": 43.0,
+    "oscB_vol": 0.479999989271164,
+    "shaper_amt": 0.379999995231628,
+    "shaper_mode": 1.0,
+    "shaper_on": 1.0
+  }
+}

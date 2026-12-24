@@ -18,6 +18,20 @@ enum class ModCurve
     OneShotExpDecay,
     OneShotRampUp,
     OneShotBell,
+    PulseNarrow,
+    PulseWide,
+    Step2,
+    Step4Up,
+    Step4Down,
+    Step8Up,
+    Step8Down,
+    Gate16th,
+    GateSyncopated,
+    Bounce,
+    Parabola,
+    SpikeDecay,
+    HarmonicWave,
+    TripletStep,
     NumCurves
 };
 
@@ -75,6 +89,7 @@ public:
     [[nodiscard]] static float rateNormToHz(float rateNorm) noexcept;
     [[nodiscard]] static const char* getSyncDivisionName(int divisionIndex) noexcept;
     [[nodiscard]] static const char* getCurveName(ModCurve curve) noexcept;
+    [[nodiscard]] static float evaluateStaticCurve(ModCurve curve, float phase01) noexcept;
 
     [[nodiscard]] bool isFinishedOneShot() const noexcept { return oneShotDone_; }
 

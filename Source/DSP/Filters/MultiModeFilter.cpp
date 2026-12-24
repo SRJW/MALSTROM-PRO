@@ -96,7 +96,7 @@ float MultiModeFilter::processSample(float input,
         case FilterMode::BP12:
         {
             const float g = std::tan(static_cast<float>(kPi) * effectiveFreq / static_cast<float>(sampleRate_));
-            const float k = 2.0f - 1.90f * std::pow(smoothedRes_, 0.7f); // Q ~ 0.5 .. 10+
+            const float k = 2.0f - 1.97f * std::pow(smoothedRes_, 0.65f); // Q ~ 0.5 .. 10+
             const float a1 = 1.0f / (1.0f + g * (g + k));
             const float a2 = g * a1;
             const float a3 = g * a2;
@@ -106,7 +106,7 @@ float MultiModeFilter::processSample(float input,
             const float v2 = ic2eq_ + a2 * ic1eq_ + a3 * v3;
 
             // Gentle saturation on state when resonance is high to guarantee bounded self-oscillation
-            const float satDrive = 0.5f + 0.5f * smoothedRes_;
+            const float satDrive = 0.85f + 0.9f * smoothedRes_;
             ic1eq_ = sanitizeSample(std::tanh((2.0f * v1 - ic1eq_) * satDrive) / satDrive);
             ic2eq_ = sanitizeSample(2.0f * v2 - ic2eq_);
 
@@ -152,7 +152,7 @@ float MultiModeFilter::processSample(float input,
             const float fbMag = 0.94f * std::pow(smoothedRes_, 0.6f);
             const float fbGain = (params.mode == FilterMode::CombPlus) ? fbMag : -fbMag;
 
-            const float inputAtten = 1.0f - 0.35f * fbMag;
+            const float inputAtten = 1.0f - 0.45f * fbMag;
             const float out = sanitizeSample(inputAtten * input + fbGain * std::tanh(combLpState_));
 
             combBuffer_[combWriteIdx_] = out;

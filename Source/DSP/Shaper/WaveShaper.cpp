@@ -113,7 +113,7 @@ float WaveShaper::processSample(float input, const ShaperParams& params) noexcep
     const float s1 = shapeNonlinear(input, params.mode, amt);
 
     // 2-pole anti-aliasing lowpass before decimation (fc ~ 0.45 * fs on 2x rate)
-    constexpr float alpha = 0.55f;
+    constexpr float alpha = 0.72f;
     lpState1_ += alpha * (s0 - lpState1_);
     lpState2_ += alpha * (lpState1_ - lpState2_);
 

@@ -17,8 +17,8 @@ class GraintableSynthEditor final : public juce::AudioProcessorEditor,
                                     private juce::Timer
 {
 public:
-    static constexpr int kBaseWidth = 1200;
-    static constexpr int kBaseHeight = 740;
+    static constexpr int kBaseWidth = 1220;
+    static constexpr int kBaseHeight = 610;
 
     explicit GraintableSynthEditor(GraintableSynthProcessor& processor);
     ~GraintableSynthEditor() override;
@@ -40,7 +40,8 @@ private:
         void layoutOscillatorSection(juce::Rectangle<int> bounds, bool isOscB);
         void layoutModulatorSection(juce::Rectangle<int> bounds, bool isModB);
         void layoutPlayColumn(juce::Rectangle<int> bounds);
-        void layoutBottomSection(juce::Rectangle<int> bounds);
+        void layoutProcessingColumn(juce::Rectangle<int> bounds);
+        void layoutRightColumn(juce::Rectangle<int> bounds);
         void shiftQwertyOctave(int delta);
         friend class GraintableSynthEditor;
 
@@ -52,10 +53,12 @@ private:
         // Play & MIDI Left Column
         std::unique_ptr<ui::NumericSpinnerDisplay> spinPoly_, spinPBRange_;
         std::unique_ptr<ui::LabeledKnob> kPorta_;
-        juce::ToggleButton btnLegato_ { "LEGATO" };
+        juce::ToggleButton btnLegato_ { "legato" };
         std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attLegato_;
         ui::PitchModWheelControl pitchWheel_;
         ui::PitchModWheelControl modWheel_;
+        std::uint32_t lastMidiSeen_ = 0;
+        float noteOnGlow_ = 0.0f;
 
         std::unique_ptr<ui::LabeledKnob> kVelLvlA_, kVelLvlB_, kVelFEnv_, kVelAtk_, kVelShift_, kVelMod_;
         ui::ThreeWayABSwitch swVelTarget_;
@@ -64,20 +67,20 @@ private:
         ui::ThreeWayABSwitch swMWTarget_;
 
         // Osc A & Osc B
-        juce::ToggleButton btnOscAOn_ { "OSC A" }, btnOscBOn_ { "OSC B" };
+        juce::ToggleButton btnOscAOn_ { "" }, btnOscBOn_ { "" };
         std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attOscAOn_, attOscBOn_;
         ui::GraintableDisplay dispOscA_, dispOscB_;
         juce::Slider slIndexA_, slIndexB_;
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attIndexA_, attIndexB_;
-        std::unique_ptr<ui::LabeledKnob> kMotionA_, kShiftA_, kOctA_, kSemiA_, kCentA_, kVolA_;
-        std::unique_ptr<ui::LabeledKnob> kMotionB_, kShiftB_, kOctB_, kSemiB_, kCentB_, kVolB_;
-        std::unique_ptr<ui::LabeledVerticalSlider> slAtkA_, slDecA_, slSusA_, slRelA_;
-        std::unique_ptr<ui::LabeledVerticalSlider> slAtkB_, slDecB_, slSusB_, slRelB_;
+        std::unique_ptr<ui::LabeledKnob> kMotionA_, kShiftA_, kOctA_, kSemiA_, kCentA_;
+        std::unique_ptr<ui::LabeledKnob> kMotionB_, kShiftB_, kOctB_, kSemiB_, kCentB_;
+        std::unique_ptr<ui::LabeledVerticalSlider> slAtkA_, slDecA_, slSusA_, slRelA_, slVolA_;
+        std::unique_ptr<ui::LabeledVerticalSlider> slAtkB_, slDecB_, slSusB_, slRelB_, slVolB_;
 
         // Mod A & Mod B
-        juce::ToggleButton btnModAOn_ { "MOD A" }, btnModBOn_ { "MOD B" };
-        juce::ToggleButton btnModASync_ { "SYNC" }, btnModAOneShot_ { "1-SHOT" };
-        juce::ToggleButton btnModBSync_ { "SYNC" }, btnModBOneShot_ { "1-SHOT" };
+        juce::ToggleButton btnModAOn_ { "" }, btnModBOn_ { "" };
+        juce::ToggleButton btnModAOneShot_ { "1-shot" }, btnModASync_ { "sync" };
+        juce::ToggleButton btnModBOneShot_ { "1-shot" }, btnModBSync_ { "sync" };
         std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attModAOn_, attModASync_, attModAOneShot_;
         std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attModBOn_, attModBSync_, attModBOneShot_;
         ui::ModCurveDisplay dispModA_, dispModB_;
@@ -86,27 +89,28 @@ private:
         std::unique_ptr<ui::LabeledKnob> kModBRate_, kModBMotion_, kModBVol_, kModBFilter_, kModBModA_;
 
         // Shaper & Routing
-        juce::ToggleButton btnShaperOn_ { "ON" };
+        juce::ToggleButton btnShaperOn_ { "" };
         std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attShaperOn_;
         ui::ModeSelectorLEDGroup shaperModeLED_;
         std::unique_ptr<ui::LabeledKnob> kShaperAmt_;
         ui::RoutingDiagramPanel routingPanel_;
+        ui::FilterBridgeBar filterBridge_;
 
         // Filter A, Filter Env, Filter B
-        juce::ToggleButton btnFltAOn_ { "ON" }, btnFltAKbd_ { "KBD" }, btnFltAEnv_ { "ENV" };
-        juce::ToggleButton btnFltBOn_ { "ON" }, btnFltBKbd_ { "KBD" }, btnFltBEnv_ { "ENV" };
+        juce::ToggleButton btnFltAOn_ { "" }, btnFltAEnv_ { "env" }, btnFltAKbd_ { "kbd" };
+        juce::ToggleButton btnFltBOn_ { "" }, btnFltBEnv_ { "env" }, btnFltBKbd_ { "kbd" };
         std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attFltAOn_, attFltAKbd_, attFltAEnv_;
         std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attFltBOn_, attFltBKbd_, attFltBEnv_;
         ui::ModeSelectorLEDGroup fltAModeLED_, fltBModeLED_;
         std::unique_ptr<ui::LabeledKnob> kFltAFreq_, kFltARes_, kFltBFreq_, kFltBRes_;
 
         std::unique_ptr<ui::LabeledVerticalSlider> slFEnvAtk_, slFEnvDec_, slFEnvSus_, slFEnvRel_;
-        juce::ToggleButton btnFEnvInv_ { "INV" };
+        juce::ToggleButton btnFEnvInv_ { "inv" };
         std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attFEnvInv_;
         std::unique_ptr<ui::LabeledKnob> kFEnvAmt_;
 
         // Output
-        std::unique_ptr<ui::LabeledKnob> kMasterVol_, kMasterSpread_;
+        std::unique_ptr<ui::LabeledKnob> kMasterSpread_, kMasterVol_;
 
         // Interactive On-Screen & QWERTY Keyboard strip
         juce::TextButton octDownBtn_ { "OCT -" };
@@ -114,9 +118,9 @@ private:
         int qwertyOctave_ = 4; // C4 = Middle C (60)
         juce::MidiKeyboardComponent keyboardComp_;
 
-        // Stored panel bounds for clean framed painting
+        // Stored panel bounds for authentic Malström painted strips & etched grooves
         juce::Rectangle<int> rectPlay_, rectVelBox_, rectMWBox_, rectOscA_, rectOscB_, rectModA_, rectModB_;
-        juce::Rectangle<int> rectShaper_, rectRoute_, rectFltA_, rectFEnv_, rectFltB_, rectOut_, rectKeys_;
+        juce::Rectangle<int> rectShaper_, rectPipe_, rectRoute_, rectBridge_, rectFltA_, rectFEnv_, rectFltB_, rectOut_, rectKeys_;
     };
 
     void timerCallback() override;

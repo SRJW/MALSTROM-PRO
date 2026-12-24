@@ -52,7 +52,7 @@ void PresetManager::buildFactoryPresets()
         { shaperOn, 1.0f }, { shaperMode, 1.0f }, { shaperAmt, 0.48f },
         { fltAOn, 1.0f }, { fltAMode, 0.0f }, { fltAFreq, 380.0f }, { fltARes, 0.68f }, { fltAEnv, 1.0f }, { fltAKbd, 1.0f },
         { fenvAttack, 0.003f }, { fenvDecay, 0.24f }, { fenvSustain, 0.15f }, { fenvRelease, 0.15f }, { fenvAmount, 0.68f },
-        { routeOscAToA, 1.0f }, { routeOscBToA, 1.0f }, { routeOscBToB, 0.0f },
+        { routeOscAToA, 1.0f }, { routeOscBToB, 1.0f }, { routeFilterBToA, 1.0f },
         { playPolyphony, 1.0f }, { playLegato, 1.0f }, { playPorta, 0.045f }, { masterSpread, 0.15f }
     }));
 
@@ -62,7 +62,7 @@ void PresetManager::buildFactoryPresets()
         { oscBOn, 1.0f }, { oscBTable, 13.0f }, { oscBOct, -2.0f }, { oscBVol, 0.75f }, { oscBMotion, 0.15f },
         { shaperOn, 1.0f }, { shaperMode, 2.0f }, { shaperAmt, 0.25f },
         { fltAOn, 1.0f }, { fltAMode, 0.0f }, { fltAFreq, 240.0f }, { fltARes, 0.35f }, { fenvAmount, 0.45f }, { fenvDecay, 0.18f },
-        { routeOscAToA, 1.0f }, { routeOscBToA, 1.0f }, { routeOscBToB, 0.0f },
+        { routeOscAToA, 1.0f }, { routeOscBToB, 1.0f }, { routeFilterBToA, 1.0f },
         { playPolyphony, 1.0f }, { masterSpread, 0.10f }
     }));
 
@@ -154,7 +154,7 @@ void PresetManager::buildFactoryPresets()
         { shaperOn, 1.0f }, { shaperMode, 1.0f }, { shaperAmt, 0.65f },
         { fltAOn, 1.0f }, { fltAMode, 0.0f }, { fltAFreq, 4200.0f }, { fltARes, 0.52f }, { fltAKbd, 1.0f },
         { modAOn, 1.0f }, { modACurve, 0.0f }, { modARate, 0.52f }, { modAPitch, 0.025f },
-        { routeOscAToA, 1.0f }, { routeOscBToA, 1.0f }, { routeOscBToB, 0.0f },
+        { routeOscAToA, 1.0f }, { routeOscBToB, 1.0f }, { routeFilterBToA, 1.0f },
         { playPolyphony, 1.0f }, { playLegato, 1.0f }, { playPorta, 0.055f }, { mwFilter, 0.45f }
     }));
 
@@ -224,7 +224,7 @@ void PresetManager::buildFactoryPresets()
         { oscBOn, 1.0f }, { oscBTable, 1.0f }, { oscBOct, 1.0f }, { oscBSemi, 7.0f }, { oscBVol, 0.45f },
         { shaperOn, 1.0f }, { shaperMode, 3.0f }, { shaperAmt, 0.45f },
         { fltAOn, 1.0f }, { fltAMode, 0.0f }, { fltAFreq, 3400.0f }, { fltARes, 0.25f },
-        { routeOscAToA, 1.0f }, { routeOscBToA, 1.0f }, { routeOscBToB, 0.0f }
+        { routeOscAToA, 1.0f }, { routeOscBToB, 1.0f }, { routeFilterBToA, 1.0f }
     }));
 
     // 18. Keys — Glass Harpsichord
@@ -307,7 +307,7 @@ void PresetManager::buildFactoryPresets()
         { shaperOn, 1.0f }, { shaperMode, 1.0f }, { shaperAmt, 0.30f },
         { fltAOn, 1.0f }, { fltAMode, 0.0f }, { fltAFreq, 2600.0f }, { fltARes, 0.42f }, { fltAKbd, 1.0f },
         { fenvAmount, 0.50f }, { fenvDecay, 0.32f }, { fenvSustain, 0.35f },
-        { routeOscAToA, 1.0f }, { routeOscBToA, 1.0f }, { routeOscBToB, 0.0f },
+        { routeOscAToA, 1.0f }, { routeOscBToB, 1.0f }, { routeFilterBToA, 1.0f },
         { masterSpread, 0.65f }
     }));
 
@@ -329,7 +329,7 @@ void PresetManager::buildFactoryPresets()
         { shaperOn, 1.0f }, { shaperMode, 2.0f }, { shaperAmt, 0.32f },
         { fltAOn, 1.0f }, { fltAMode, 0.0f }, { fltAFreq, 950.0f }, { fltARes, 0.54f },
         { fenvAmount, 0.60f }, { fenvDecay, 0.22f }, { fenvSustain, 0.20f },
-        { routeOscAToA, 1.0f }, { routeOscBToA, 1.0f }, { routeOscBToB, 0.0f },
+        { routeOscAToA, 1.0f }, { routeOscBToB, 1.0f }, { routeFilterBToA, 1.0f },
         { masterSpread, 0.22f }
     }));
 
@@ -349,6 +349,48 @@ void PresetManager::buildFactoryPresets()
         { oscBOn, 1.0f }, { oscBTable, 27.0f }, { oscBOct, 1.0f }, { oscBVol, 0.42f }, { oscBMotion, 0.65f },
         { oscBAttack, 0.001f }, { oscBDecay, 0.42f }, { oscBSustain, 0.0f }, { oscBRelease, 0.35f },
         { masterSpread, 0.70f }
+    }));
+
+    // 30. Pad — Sweeper Pad (uses table 36: Sweeper & 34: Sawtooth*16)
+    factoryPresets_.push_back(makePreset("Sweeper Pad", "Pad / Atmospheric", {
+        { oscAOn, 1.0f }, { oscATable, 36.0f }, { oscAIndex, 10.0f }, { oscAMotion, 0.42f }, { oscAShift, 0.12f },
+        { oscAAttack, 0.35f }, { oscADecay, 0.9f }, { oscASustain, 0.85f }, { oscARelease, 1.1f },
+        { oscBOn, 1.0f }, { oscBTable, 34.0f }, { oscBVol, 0.46f }, { oscBMotion, 0.36f }, { oscBCent, -8.0f },
+        { oscBAttack, 0.42f }, { oscBSustain, 0.80f }, { oscBRelease, 1.15f },
+        { modBOn, 1.0f }, { modBCurve, 0.0f }, { modBRate, 0.18f }, { modBFilter, 0.42f }, { modBMotion, 0.28f },
+        { fltAOn, 1.0f }, { fltAMode, 0.0f }, { fltAFreq, 1950.0f }, { fltARes, 0.38f },
+        { fltBOn, 1.0f }, { fltBMode, 1.0f }, { fltBFreq, 1450.0f }, { fltBRes, 0.32f },
+        { routeOscAToA, 1.0f }, { routeOscBToB, 1.0f }, { routeFilterBToA, 1.0f },
+        { masterSpread, 0.85f }
+    }));
+
+    // 31. FX — Didgeridoo Drone (uses table 37: Didgeridoo & 43: Tibetan Throat)
+    factoryPresets_.push_back(makePreset("Didgeridoo Drone", "FX / Motion", {
+        { oscAOn, 1.0f }, { oscATable, 37.0f }, { oscAOct, -1.0f }, { oscAIndex, 18.0f }, { oscAMotion, 0.54f },
+        { oscBOn, 1.0f }, { oscBTable, 43.0f }, { oscBOct, -1.0f }, { oscBVol, 0.48f }, { oscBMotion, 0.40f },
+        { modAOn, 1.0f }, { modACurve, 6.0f }, { modARate, 0.32f }, { modAIndex, 0.35f }, { modAShift, 0.28f },
+        { shaperOn, 1.0f }, { shaperMode, 1.0f }, { shaperAmt, 0.38f },
+        { fltAOn, 1.0f }, { fltAMode, 2.0f }, { fltAFreq, 420.0f }, { fltARes, 0.48f },
+        { masterSpread, 0.45f }
+    }));
+
+    // 32. Lead — Vocoder Pulse Lead (uses table 42: Vocoder Pulse & 30: Square + Gate16th mod)
+    factoryPresets_.push_back(makePreset("Vocoder Pulse Lead", "Lead", {
+        { oscAOn, 1.0f }, { oscATable, 42.0f }, { oscAIndex, 16.0f }, { oscAMotion, 0.58f }, { oscAShift, 0.14f },
+        { oscBOn, 1.0f }, { oscBTable, 30.0f }, { oscBOct, -1.0f }, { oscBVol, 0.52f },
+        { modAOn, 1.0f }, { modACurve, 17.0f }, { modASync, 1.0f }, { modARate, 10.0f / 15.0f }, { modAShift, 0.45f }, { modAIndex, 0.50f },
+        { fltAOn, 1.0f }, { fltAMode, 1.0f }, { fltAFreq, 1650.0f }, { fltARes, 0.52f }, { fltAKbd, 1.0f },
+        { masterSpread, 0.62f }
+    }));
+
+    // 33. Vocal — Tibetan Throat Choir (uses table 43: Tibetan Throat & 44: Male Choir)
+    factoryPresets_.push_back(makePreset("Tibetan Throat Choir", "Vocal / Choir", {
+        { oscAOn, 1.0f }, { oscATable, 43.0f }, { oscAIndex, 20.0f }, { oscAMotion, 0.44f },
+        { oscAAttack, 0.22f }, { oscADecay, 0.70f }, { oscASustain, 0.90f }, { oscARelease, 0.85f },
+        { oscBOn, 1.0f }, { oscBTable, 44.0f }, { oscBVol, 0.78f }, { oscBMotion, 0.48f }, { oscBCent, 5.0f },
+        { oscBAttack, 0.28f }, { oscBSustain, 0.88f }, { oscBRelease, 0.90f },
+        { fltAOn, 1.0f }, { fltAMode, 0.0f }, { fltAFreq, 2400.0f }, { fltARes, 0.28f },
+        { masterSpread, 0.74f }
     }));
 }
 

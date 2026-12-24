@@ -1,0 +1,30 @@
+{
+  "format": "GraintableSynthPreset",
+  "version": 1,
+  "name": "Tibetan Throat Choir",
+  "category": "Vocal / Choir",
+  "author": "Graintable Factory",
+  "parameters": {
+    "fltA_freq": 2400.0,
+    "fltA_mode": 0.0,
+    "fltA_on": 1.0,
+    "fltA_res": 0.280000001192093,
+    "master_spread": 0.740000009536743,
+    "oscA_attack": 0.219999998807907,
+    "oscA_decay": 0.699999988079071,
+    "oscA_index": 20.0,
+    "oscA_motion": 0.439999997615814,
+    "oscA_on": 1.0,
+    "oscA_release": 0.850000023841858,
+    "oscA_sustain": 0.899999976158142,
+    "oscA_table": 43.0,
+    "oscB_attack": 0.280000001192093,
+    "oscB_cent": 5.0,
+    "oscB_motion": 0.479999989271164,
+    "oscB_on": 1.0,
+    "oscB_release": 0.899999976158142,
+    "oscB_sustain": 0.879999995231628,
+    "oscB_table": 44.0,
+    "oscB_vol": 0.779999971389771
+  }
+}

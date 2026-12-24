@@ -22,7 +22,8 @@ public:
                 const char* paramId,
                 const juce::String& labelText,
                 const juce::String& tooltipText,
-                bool bipolar = false);
+                bool bipolar = false,
+                int knobColorTag = 0);
 
     void resized() override;
     [[nodiscard]] juce::Slider& getSlider() noexcept { return slider_; }
@@ -218,16 +219,30 @@ private:
     bool getParamBool(const char* id) const;
 
     juce::AudioProcessorValueTreeState& apvts_;
-    juce::ToggleButton btnOscAToA_ { "A > FA" };
-    juce::ToggleButton btnOscAToB_ { "A > FB" };
-    juce::ToggleButton btnFltBToA_ { "FB > FA" };
-    juce::ToggleButton btnOscBToA_ { "B > FA" };
-    juce::ToggleButton btnOscBToB_ { "B > FB" };
+    juce::ToggleButton btnOscAToA_ { "" };
+    juce::ToggleButton btnOscAToB_ { "" };
+    juce::ToggleButton btnOscBToB_ { "" };
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attAToA_;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attAToB_;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attBToA_;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attBToB_;
+};
+
+class FilterBridgeBar final : public juce::Component,
+                              private juce::AudioProcessorValueTreeState::Listener
+{
+public:
+    explicit FilterBridgeBar(juce::AudioProcessorValueTreeState& apvts);
+    ~FilterBridgeBar() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+
+private:
+    void parameterChanged(const juce::String& parameterID, float newValue) override;
+
+    juce::AudioProcessorValueTreeState& apvts_;
+    juce::ToggleButton btnFltBToA_ { "" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attFBToA_;
 };
 

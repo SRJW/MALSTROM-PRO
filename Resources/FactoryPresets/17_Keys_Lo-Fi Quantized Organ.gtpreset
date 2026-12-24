@@ -18,9 +18,9 @@
     "oscB_semi": 7.0,
     "oscB_table": 1.0,
     "oscB_vol": 0.449999988079071,
+    "route_fltBToA": 1.0,
     "route_oscAToA": 1.0,
-    "route_oscBToA": 1.0,
-    "route_oscBToB": 0.0,
+    "route_oscBToB": 1.0,
     "shaper_amt": 0.449999988079071,
     "shaper_mode": 3.0,
     "shaper_on": 1.0

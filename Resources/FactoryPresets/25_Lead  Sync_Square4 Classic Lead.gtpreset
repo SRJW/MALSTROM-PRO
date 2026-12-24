@@ -25,9 +25,9 @@
     "oscB_on": 1.0,
     "oscB_table": 17.0,
     "oscB_vol": 0.550000011920929,
+    "route_fltBToA": 1.0,
     "route_oscAToA": 1.0,
-    "route_oscBToA": 1.0,
-    "route_oscBToB": 0.0,
+    "route_oscBToB": 1.0,
     "shaper_amt": 0.300000011920929,
     "shaper_mode": 1.0,
     "shaper_on": 1.0

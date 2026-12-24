@@ -102,6 +102,20 @@ const char* Modulator::getCurveName(ModCurve curve) noexcept
         case ModCurve::OneShotExpDecay: return "Exp Decay";
         case ModCurve::OneShotRampUp:   return "Ramp Env";
         case ModCurve::OneShotBell:     return "Bell Pulse";
+        case ModCurve::PulseNarrow:     return "Pulse 25%";
+        case ModCurve::PulseWide:       return "Pulse 75%";
+        case ModCurve::Step2:           return "Gate 50%";
+        case ModCurve::Step4Up:         return "Step 4 Up";
+        case ModCurve::Step4Down:       return "Step 4 Down";
+        case ModCurve::Step8Up:         return "Step 8 Up";
+        case ModCurve::Step8Down:       return "Step 8 Down";
+        case ModCurve::Gate16th:        return "Rhythm 16th";
+        case ModCurve::GateSyncopated:  return "Syncopated";
+        case ModCurve::Bounce:          return "Bounce";
+        case ModCurve::Parabola:        return "Parabola";
+        case ModCurve::SpikeDecay:      return "Spike Decay";
+        case ModCurve::HarmonicWave:    return "Harmonic";
+        case ModCurve::TripletStep:     return "Triplet Step";
         case ModCurve::NumCurves:       break;
     }
     return "Sine";
@@ -118,7 +132,7 @@ float Modulator::nextRandom() noexcept
     return (static_cast<float>(x & 0xFFFFFFu) / static_cast<float>(0xFFFFFFu)) * 2.0f - 1.0f;
 }
 
-float Modulator::evaluateCurve(ModCurve curve, float p) noexcept
+float Modulator::evaluateStaticCurve(ModCurve curve, float p) noexcept
 {
     p = wrap01(p);
     switch (curve)
@@ -141,31 +155,123 @@ float Modulator::evaluateCurve(ModCurve curve, float p) noexcept
             return (p < 0.5f) ? 1.0f : -1.0f;
 
         case ModCurve::RandomSH:
-            return heldRandom_;
-
-        case ModCurve::SoftRandom:
         {
-            // Smooth cosine interpolation between prevRandom_ and nextRandomVal_
-            const float t = 0.5f * (1.0f - std::cos(static_cast<float>(kPi) * p));
-            return prevRandom_ + t * (nextRandomVal_ - prevRandom_);
+            const int step = std::clamp(static_cast<int>(p * 6.0f), 0, 5);
+            static constexpr std::array<float, 6> previewSteps { 0.65f, -0.35f, 0.90f, -0.80f, 0.20f, -0.55f };
+            return previewSteps[static_cast<std::size_t>(step)];
         }
 
+        case ModCurve::SoftRandom:
+            return 0.72f * std::sin(9.0f * p) * std::cos(4.0f * p);
+
         case ModCurve::OneShotExpDecay:
-            // Starts at +1.0 and decays smoothly to 0.0 (ideal for One-Shot pitch/filter drop)
             return std::exp(-5.0f * p) * (1.0f - p);
 
         case ModCurve::OneShotRampUp:
-            // Rises smoothly from 0.0 to +1.0 then settles
             return std::sin(static_cast<float>(kPi * 0.5) * p);
 
         case ModCurve::OneShotBell:
-            // Smooth Hann bell 0 -> +1 -> 0
             return 0.5f * (1.0f - std::cos(static_cast<float>(kTwoPi) * p));
+
+        case ModCurve::PulseNarrow:
+            return (p < 0.25f) ? 1.0f : -1.0f;
+
+        case ModCurve::PulseWide:
+            return (p < 0.75f) ? 1.0f : -1.0f;
+
+        case ModCurve::Step2:
+            return (p < 0.5f) ? 1.0f : 0.0f;
+
+        case ModCurve::Step4Up:
+        {
+            const int s = std::clamp(static_cast<int>(p * 4.0f), 0, 3);
+            return -1.0f + (2.0f / 3.0f) * static_cast<float>(s);
+        }
+
+        case ModCurve::Step4Down:
+        {
+            const int s = std::clamp(static_cast<int>(p * 4.0f), 0, 3);
+            return 1.0f - (2.0f / 3.0f) * static_cast<float>(s);
+        }
+
+        case ModCurve::Step8Up:
+        {
+            const int s = std::clamp(static_cast<int>(p * 8.0f), 0, 7);
+            return -1.0f + (2.0f / 7.0f) * static_cast<float>(s);
+        }
+
+        case ModCurve::Step8Down:
+        {
+            const int s = std::clamp(static_cast<int>(p * 8.0f), 0, 7);
+            return 1.0f - (2.0f / 7.0f) * static_cast<float>(s);
+        }
+
+        case ModCurve::Gate16th:
+        {
+            const int step = std::clamp(static_cast<int>(p * 16.0f), 0, 15);
+            static constexpr std::array<float, 16> pat {
+                1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 0.4f, -1.0f, 1.0f,
+                1.0f, -1.0f, 0.7f, -1.0f, 1.0f, -1.0f, 1.0f, -0.5f
+            };
+            return pat[static_cast<std::size_t>(step)];
+        }
+
+        case ModCurve::GateSyncopated:
+        {
+            const int step = std::clamp(static_cast<int>(p * 8.0f), 0, 7);
+            static constexpr std::array<float, 8> pat {
+                1.0f, 1.0f, -1.0f, 0.8f, -1.0f, 1.0f, -1.0f, -0.4f
+            };
+            return pat[static_cast<std::size_t>(step)];
+        }
+
+        case ModCurve::Bounce:
+        {
+            // Bouncing ball curve: accelerating half-sine arches with decaying height
+            const float warped = std::pow(p, 0.62f) * 4.0f;
+            const float arch = warped - std::floor(warped);
+            const float env = 1.0f - 0.72f * p;
+            return env * std::sin(static_cast<float>(kPi) * arch) * 2.0f - 1.0f;
+        }
+
+        case ModCurve::Parabola:
+        {
+            const float u = 2.0f * p - 1.0f;
+            return 1.0f - 2.0f * u * u;
+        }
+
+        case ModCurve::SpikeDecay:
+            return 2.0f * std::exp(-7.0f * p) - 1.0f;
+
+        case ModCurve::HarmonicWave:
+            return 0.65f * std::sin(static_cast<float>(kTwoPi) * p)
+                 + 0.35f * std::sin(static_cast<float>(kTwoPi) * 3.0f * p);
+
+        case ModCurve::TripletStep:
+        {
+            const int s = std::clamp(static_cast<int>(p * 3.0f), 0, 2);
+            return (s == 0) ? 1.0f : (s == 1 ? 0.0f : -1.0f);
+        }
 
         case ModCurve::NumCurves:
             break;
     }
     return 0.0f;
+}
+
+float Modulator::evaluateCurve(ModCurve curve, float p) noexcept
+{
+    p = wrap01(p);
+    if (curve == ModCurve::RandomSH)
+        return heldRandom_;
+
+    if (curve == ModCurve::SoftRandom)
+    {
+        const float t = 0.5f * (1.0f - std::cos(static_cast<float>(kPi) * p));
+        return prevRandom_ + t * (nextRandomVal_ - prevRandom_);
+    }
+
+    return evaluateStaticCurve(curve, p);
 }
 
 float Modulator::processSample(const ModulatorParams& params,
