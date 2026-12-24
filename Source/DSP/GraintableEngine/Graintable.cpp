@@ -24,7 +24,7 @@ const char* categoryToString(GraintableCategory category) noexcept
     return "Analog";
 }
 
-void Grain::buildFromSamples(const std::array<float, kLength>& rawSamples, bool removeDC)
+void Grain::buildFromSamples(const std::array<float, kLength>& rawSamples, bool removeDC, bool normalizePeak)
 {
     std::vector<std::complex<double>> spectrum(kLength);
     double peak = 0.0;
@@ -41,7 +41,7 @@ void Grain::buildFromSamples(const std::array<float, kLength>& rawSamples, bool 
         spectrum[i] = std::complex<double>(v, 0.0);
     }
 
-    const double normScale = (peak > 1e-8) ? (1.0 / peak) : 1.0;
+    const double normScale = (normalizePeak && peak > 1e-8) ? (1.0 / peak) : 1.0;
     for (std::size_t i = 0; i < kLength; ++i)
         spectrum[i] *= normScale;
 

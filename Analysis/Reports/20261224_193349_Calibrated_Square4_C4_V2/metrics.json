@@ -1,0 +1,18 @@
+{
+  "timestamp": "2026-12-24T19:33:49.580Z",
+  "testName": "Calibrated_Square4_C4_V2",
+  "reportDir": "20261224_193349_Calibrated_Square4_C4_V2",
+  "referenceFile": "ref_note_c4.wav",
+  "recreationFile": "pro_note_c4_v2.wav",
+  "sampleRateHz": 48000,
+  "rawRmsDiffDb": -5.68521,
+  "rawPeakDiffDb": -5.75123,
+  "latencyOffsetMs": -12.8125,
+  "fundamentalRefHz": 261.657,
+  "fundamentalRecHz": 261.633,
+  "logSpectralDistanceDb": 10.4257,
+  "harmonicCosineSimilarity": 0.999597,
+  "envelopeCorrelation": 0.983303,
+  "waveformCorrelation": 0.958946,
+  "cancellationDepthDb": 10.8562
+}

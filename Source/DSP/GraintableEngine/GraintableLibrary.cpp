@@ -19,7 +19,8 @@ Graintable makeTable(const std::string& id,
                      MotionPattern pattern,
                      float defaultRate,
                      std::size_t numGrains,
-                     Fn&& generator)
+                     Fn&& generator,
+                     bool normalizePerGrain = true)
 {
     Graintable table;
     table.id = id;
@@ -29,7 +30,9 @@ Graintable makeTable(const std::string& id,
     table.defaultMotionRateGrainsPerSec = defaultRate;
     table.grains.resize(numGrains);
 
-    std::array<float, Grain::kLength> raw {};
+    std::vector<std::array<float, Grain::kLength>> rawGrains(numGrains);
+    float globalPeak = 1e-6f;
+
     for (std::size_t g = 0; g < numGrains; ++g)
     {
         const double u = (numGrains > 1)
@@ -39,10 +42,21 @@ Graintable makeTable(const std::string& id,
         for (std::size_t i = 0; i < Grain::kLength; ++i)
         {
             const double phase = static_cast<double>(i) / static_cast<double>(Grain::kLength);
-            raw[i] = static_cast<float>(generator(u, phase, g, i));
+            const float val = static_cast<float>(generator(u, phase, g, i));
+            rawGrains[g][i] = val;
+            globalPeak = std::max(globalPeak, std::abs(val));
         }
+    }
 
-        table.grains[g].buildFromSamples(raw, true);
+    const float globalScale = normalizePerGrain ? 1.0f : (1.0f / globalPeak);
+    for (std::size_t g = 0; g < numGrains; ++g)
+    {
+        if (!normalizePerGrain)
+        {
+            for (float& s : rawGrains[g])
+                s *= globalScale;
+        }
+        table.grains[g].buildFromSamples(rawGrains[g], true, normalizePerGrain);
     }
 
     return table;
@@ -388,43 +402,45 @@ void GraintableLibrary::buildFactoryLibrary()
     // 17. Analog: Square*4 (48 grains, ForwardBackward) - 4x unison phase-drifting square ensemble
     tables_.push_back(makeTable(
         "analog_square_x4", "Square*4",
-        GraintableCategory::Analog, MotionPattern::ForwardBackward, 11.0f, 48,
+        GraintableCategory::Analog, MotionPattern::ForwardBackward, 70.0f, 48,
         [](double u, double p, std::size_t, std::size_t)
         {
-            static constexpr std::array<double, 4> kPhaseSpread = { -0.37, -0.11, 0.13, 0.41 };
+            static constexpr std::array<double, 4> kDriftSpread = { -0.750, -0.250, 0.250, 0.750 };
             double sum = 0.0;
             for (int v = 0; v < 4; ++v)
             {
-                const double vp = p + kPhaseSpread[static_cast<std::size_t>(v)] * (0.25 + 1.35 * u);
-                const double bright = 0.65 + 0.35 * std::sin(kPi * u);
-                for (int h = 1; h <= 35; h += 2)
-                {
-                    const double roll = std::pow(1.0 / static_cast<double>(h), 1.0 - 0.18 * bright);
-                    sum += roll * std::sin(kTwoPi * static_cast<double>(h) * vp);
-                }
+                const double vp = p + kDriftSpread[static_cast<std::size_t>(v)] * u;
+                // Warm fundamental H1 reinforcement + full odd-harmonic 1/h square tail up to Grain mipmap limit
+                sum += 3.10 * std::sin(kTwoPi * vp);
+                for (int h = 3; h <= 95; h += 2)
+                    sum += (1.0 / static_cast<double>(h)) * std::sin(kTwoPi * static_cast<double>(h) * vp);
             }
-            return std::tanh(sum * 0.38);
-        }));
+            return sum;
+        },
+        false));
 
     // 18. Analog: Sawtooth*4 (48 grains, ForwardBackward) - 4x unison saw ensemble
     tables_.push_back(makeTable(
         "analog_sawtooth_x4", "Sawtooth*4",
-        GraintableCategory::Analog, MotionPattern::ForwardBackward, 10.5f, 48,
+        GraintableCategory::Analog, MotionPattern::ForwardBackward, 68.0f, 48,
         [](double u, double p, std::size_t, std::size_t)
         {
-            static constexpr std::array<double, 4> kDrift = { -0.45, -0.15, 0.18, 0.48 };
+            static constexpr std::array<double, 4> kInit  = { -0.020, -0.006, 0.006, 0.020 };
+            static constexpr std::array<double, 4> kDrift = { -0.750, -0.250, 0.250, 0.750 };
             double sum = 0.0;
             for (int v = 0; v < 4; ++v)
             {
-                const double vp = p + kDrift[static_cast<std::size_t>(v)] * (0.2 + 1.4 * u);
-                for (int h = 1; h <= 36; ++h)
+                const double vp = p + kInit[static_cast<std::size_t>(v)]
+                                    + kDrift[static_cast<std::size_t>(v)] * u;
+                for (int h = 1; h <= 64; ++h)
                 {
-                    const double roll = std::cos(0.5 * kPi * static_cast<double>(h) / 38.0);
+                    const double roll = std::cos(0.5 * kPi * static_cast<double>(h) / 66.0);
                     sum += (roll / static_cast<double>(h)) * std::sin(kTwoPi * static_cast<double>(h) * vp);
                 }
             }
-            return std::tanh(sum * 0.35);
-        }));
+            return sum;
+        },
+        false));
 
     // 19. Analog: Sine (32 grains, ForwardBackward) - Pure sine to warm tube harmonics
     tables_.push_back(makeTable(

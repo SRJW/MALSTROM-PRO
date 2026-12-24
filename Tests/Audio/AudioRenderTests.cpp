@@ -455,6 +455,51 @@ int main(int argc, char* argv[])
         return 1;
     }
 
+    if (argc == 3 && std::string(argv[1]) == "--render-square4-c4")
+    {
+        graintable::GraintableSynthProcessor proc;
+        proc.prepareToPlay(48000.0, 256);
+        proc.getPresetManager().initPatch();
+        if (auto* p = proc.getAPVTS().getParameter(graintable::params::oscATable))
+        {
+            const int idx = proc.getVoiceManager().getLibrary().findTableIndexById("analog_square_x4");
+            p->setValueNotifyingHost(p->convertTo0to1(static_cast<float>(idx)));
+        }
+
+        const int totalSamples = 48000 * 3 + 12000; // 3.25 s
+        juce::AudioBuffer<float> full(2, totalSamples);
+        full.clear();
+
+        juce::AudioBuffer<float> blk(2, 256);
+        for (int pos = 0; pos < totalSamples; pos += 256)
+        {
+            blk.clear();
+            juce::MidiBuffer midi;
+            if (pos == 0)
+                midi.addEvent(juce::MidiMessage::noteOn(1, 60, 0.90f), 0);
+            proc.processBlock(blk, midi);
+            const int nCopy = std::min(256, totalSamples - pos);
+            for (int ch = 0; ch < 2; ++ch)
+                full.copyFrom(ch, pos, blk, ch, 0, nCopy);
+        }
+
+        juce::File out(argv[2]);
+        out.getParentDirectory().createDirectory();
+        if (out.existsAsFile()) out.deleteFile();
+        auto stream = std::make_unique<juce::FileOutputStream>(out);
+        juce::WavAudioFormat wav;
+        std::unique_ptr<juce::AudioFormatWriter> writer(
+            wav.createWriterFor(stream.get(), 48000.0, 2, 24, {}, 0));
+        if (writer != nullptr)
+        {
+            stream.release();
+            writer->writeFromAudioSampleBuffer(full, 0, totalSamples);
+            std::cout << "Rendered Square*4 C4 WAV to " << argv[2] << "\n";
+            return 0;
+        }
+        return 1;
+    }
+
     testSampleRatesAndBuffers();
     testDualOscillatorSpreadAndStatePersistence();
     testPhase3FullSignalChainAndTempoChange();

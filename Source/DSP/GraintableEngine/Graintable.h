@@ -41,7 +41,9 @@ struct Grain
     // mipLevels[0] is full-bandwidth normalized grain; higher levels are band-limited
     std::array<std::array<float, kLength>, kNumMipLevels> mipLevels {};
 
-    void buildFromSamples(const std::array<float, kLength>& rawSamples, bool removeDC = true);
+    void buildFromSamples(const std::array<float, kLength>& rawSamples,
+                         bool removeDC = true,
+                         bool normalizePeak = true);
 
     [[nodiscard]] float readSample(std::size_t mipLevel, float normalizedPhase) const noexcept;
 };

@@ -1,0 +1,18 @@
+{
+  "timestamp": "2026-12-24T19:28:25.643Z",
+  "testName": "Baseline_Square4_C4_Before",
+  "reportDir": "20261224_192825_Baseline_Square4_C4_Before",
+  "referenceFile": "ref_note_c4.wav",
+  "recreationFile": "pro_note_c4_before.wav",
+  "sampleRateHz": 48000,
+  "rawRmsDiffDb": -1.08726,
+  "rawPeakDiffDb": -1.25088,
+  "latencyOffsetMs": -5.1875,
+  "fundamentalRefHz": 261.657,
+  "fundamentalRecHz": 261.637,
+  "logSpectralDistanceDb": 13.2911,
+  "harmonicCosineSimilarity": 0.988531,
+  "envelopeCorrelation": 0.0974626,
+  "waveformCorrelation": 0.295003,
+  "cancellationDepthDb": -1.49217
+}

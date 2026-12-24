@@ -1,0 +1,18 @@
+{
+  "timestamp": "2026-12-24T19:23:43.987Z",
+  "testName": "ReasonMalstrom_vs_MalstromPro_Videos",
+  "reportDir": "20261224_192344_ReasonMalstrom_vs_MalstromPro_Videos",
+  "referenceFile": "referencia_malstrom_original.wav",
+  "recreationFile": "malstrom_pro.wav",
+  "sampleRateHz": 48000,
+  "rawRmsDiffDb": 0.583437,
+  "rawPeakDiffDb": -1.25088,
+  "latencyOffsetMs": -3425.19,
+  "fundamentalRefHz": 261.605,
+  "fundamentalRecHz": 261.627,
+  "logSpectralDistanceDb": 13.0214,
+  "harmonicCosineSimilarity": 0.983685,
+  "envelopeCorrelation": 0.320478,
+  "waveformCorrelation": 0.284965,
+  "cancellationDepthDb": -1.55358
+}
